@@ -19,7 +19,11 @@ public class NuGetDependencyScanner : IDependencyScanner
         ["Azure.AI.OpenAI"] = "openai",
         ["Twilio"] = "twilio",
         ["SendGrid"] = "sendgrid",
-        ["AWS.SDK"] = "aws"
+        ["AWSSDK.Core"] = "aws",
+        ["AWSSDK.S3"] = "aws",
+        ["Azure.Storage.Blobs"] = "azure",
+        ["Microsoft.Azure.Storage.Blob"] = "azure",
+        ["WindowsAzure.Storage"] = "azure"
     };
 
     public Task<ProjectDependencyInventory> ScanDependenciesAsync(DiscoveredProject project, CancellationToken cancellationToken = default)
@@ -297,6 +301,10 @@ public class NuGetDependencyScanner : IDependencyScanner
         if (packageId.StartsWith("OpenAI", StringComparison.OrdinalIgnoreCase)) return "openai";
         if (packageId.StartsWith("Azure.AI.OpenAI", StringComparison.OrdinalIgnoreCase)) return "openai";
         if (packageId.StartsWith("Twilio", StringComparison.OrdinalIgnoreCase)) return "twilio";
+        if (packageId.StartsWith("AWSSDK.", StringComparison.OrdinalIgnoreCase)) return "aws";
+        if (packageId.StartsWith("Azure.", StringComparison.OrdinalIgnoreCase)) return "azure";
+        if (packageId.StartsWith("Microsoft.Azure.", StringComparison.OrdinalIgnoreCase)) return "azure";
+        if (packageId.StartsWith("WindowsAzure.", StringComparison.OrdinalIgnoreCase)) return "azure";
 
         return null;
     }

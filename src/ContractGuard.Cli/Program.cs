@@ -115,6 +115,16 @@ public static class Program
            Packages: Twilio
            Namespaces: Twilio, Twilio.Rest.Api.V2010.Account
            Capabilities: MessageResource, CallResource, Verify, Serverless
+
+        4. Amazon Web Services (AWS)
+           Packages: AWSSDK.Core, AWSSDK.S3
+           Namespaces: Amazon, Amazon.S3, Amazon.S3.Model
+           Capabilities: AmazonS3Client, IAmazonS3, PutObjectAsync, GetObjectAsync, ForcePathStyle
+
+        5. Microsoft Azure
+           Packages: Azure.Storage.Blobs, Microsoft.Azure.Storage.Blob, WindowsAzure.Storage
+           Namespaces: Azure.Storage.Blobs, Microsoft.Azure.Storage.Blob
+           Capabilities: BlobServiceClient, BlobClient, CloudBlockBlob, UploadAsync, Modern v12 Migration
         --------------------------------------------------------------------------------
         """);
     }

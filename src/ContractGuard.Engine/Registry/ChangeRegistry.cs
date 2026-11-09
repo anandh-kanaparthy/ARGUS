@@ -225,6 +225,50 @@ public class ChangeRegistry : IChangeRegistry
                 EffectiveAt: "2023-08-31",
                 VerifiedAt: "2024-11-01",
                 Status: ChangeVerificationStatus.Verified
+            ),
+
+            // 5. AWS SDK Amazon S3 Path-Style Deprecation
+            new(
+                ChangeId: "AWS-2024-001",
+                Provider: "aws",
+                ProductOrApi: "AmazonS3",
+                Category: ChangeCategory.Deprecation,
+                AffectedSymbol: "AmazonS3Client.PutObjectAsync",
+                AffectedField: "ForcePathStyle",
+                AffectedEndpoint: null,
+                AffectedVersionRange: "< 3.7.400.0",
+                Severity: ChangeSeverity.High,
+                Summary: "Path-style addressing (ForcePathStyle) is deprecated in favor of virtual-hosted-style addressing for Amazon S3 endpoints.",
+                OldBehavior: "AmazonS3Config.ForcePathStyle = true allowed bucket access via https://s3.amazonaws.com/{bucket}/key.",
+                NewBehavior: "Amazon S3 buckets require virtual-hosted style (https://{bucket}.s3.amazonaws.com/key); path-style addressing is phased out.",
+                RecommendedAction: "Remove ForcePathStyle = true or configure AmazonS3Config to use virtual-hosted style addressing.",
+                SourceUrl: "https://aws.amazon.com/blogs/aws/amazon-s3-path-deprecation-plan-the-rest-of-the-story/",
+                PublishedAt: "2020-09-23",
+                EffectiveAt: "2024-04-01",
+                VerifiedAt: "2024-11-01",
+                Status: ChangeVerificationStatus.Verified
+            ),
+
+            // 6. Azure Storage Legacy v11 SDK Deprecation & Modern v12 Migration
+            new(
+                ChangeId: "AZURE-2024-001",
+                Provider: "azure",
+                ProductOrApi: "StorageBlobs",
+                Category: ChangeCategory.BreakingChange,
+                AffectedSymbol: "CloudBlockBlob.UploadFromStreamAsync",
+                AffectedField: null,
+                AffectedEndpoint: null,
+                AffectedVersionRange: "< 12.0.0",
+                Severity: ChangeSeverity.Critical,
+                Summary: "Legacy WindowsAzure.Storage / Microsoft.Azure.Storage.Blob v11 SDK is retired in favor of Azure.Storage.Blobs v12.",
+                OldBehavior: "CloudStorageAccount.CreateCloudBlobClient() and CloudBlockBlob.UploadFromStreamAsync() used for blob uploads.",
+                NewBehavior: "Modern Azure Blob service requires Azure.Storage.Blobs BlobServiceClient and BlobClient.UploadAsync().",
+                RecommendedAction: "Upgrade package to Azure.Storage.Blobs v12+ and migrate CloudBlockBlob to BlobClient.",
+                SourceUrl: "https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-dotnet",
+                PublishedAt: "2023-03-31",
+                EffectiveAt: "2024-03-31",
+                VerifiedAt: "2024-11-01",
+                Status: ChangeVerificationStatus.Verified
             )
         };
     }

@@ -45,13 +45,15 @@ Source:      https://docs.stripe.com/upgrades#2024-04-10
 
 - **Deep Dependency Discovery**: Reads `.sln`, `.csproj`, `Directory.Packages.props` (Central Package Management), and `obj/project.assets.json`. Distinguishes direct from transitive dependencies and requested vs. resolved versions.
 - **Roslyn AST Source Intelligence**: Uses Microsoft Roslyn syntax trees and semantic symbol matching to detect genuine SDK invocations, object initializers, typed client registrations, and direct HTTP client endpoint configurations.
+- **Inter-Procedural Call Chaining**: Resolves multi-class, multi-layer service wrappers (e.g. `CheckoutController.CheckoutAsync -> OrderService.ProcessOrderAsync -> PaymentGateway.AuthorizeAsync -> PaymentIntentService.CreateAsync`) to trace breaking upstream impacts across architectural boundaries.
+- **Dependency Injection (DI) Analysis**: Identifies container service registrations (`AddScoped<T>()`, `AddSingleton<T>()`, `AddTransient<T>()`, `AddHttpClient<T>()`, `AddAWSService<T>()`, `AddAzureClients()`) and constructor-injected fields.
 - **Upstream Change Registry**: Curated, verified registry of provider breaking changes, version applicability ranges (SemVer), affected symbols, and migration paths.
-- **Impact Correlation Engine**: Correlates resolved dependency versions, source-level symbol usages, and upstream changes to assess risk confidence without guessing.
+- **Impact Correlation Engine**: Correlates resolved dependency versions, source-level symbol usages, call chains, and upstream changes to assess risk confidence without guessing.
 - **5-Level Confidence Model**:
   - `Level 0 - Dependency Detected`: Package installed; no direct source calls observed.
   - `Level 1 - Provider Usage Detected`: Provider SDK types used; specific affected symbol not observed in static call paths.
-  - `Level 2 - Potentially Affected Usage`: Affected symbol or field used; dependency version unverified.
-  - `Level 3 - Strong Compatibility Evidence`: Verified resolved dependency version falls in affected range AND exact source location invokes affected functionality.
+  - `Level 2 - Potentially Affected Usage`: Affected symbol, field, or DI registration used; dependency version unverified.
+  - `Level 3 - Strong Compatibility Evidence`: Verified resolved dependency version falls in affected range AND exact source location or traced call chain invokes affected functionality.
   - `Level 4 - Reproduced Incompatibility`: Verified via controlled test harness.
 - **100% Local-First Privacy**: Never uploads source code, secrets, repository tokens, or environment variables. Zero telemetry by default. Runs completely offline.
 
@@ -64,6 +66,8 @@ Source:      https://docs.stripe.com/upgrades#2024-04-10
 | **Stripe** | `Stripe.net` | PaymentIntents, Charges, Customers, Subscriptions, Webhooks, Direct HTTP |
 | **OpenAI** | `OpenAI`, `Azure.AI.OpenAI` | ChatClient, Completions, Assistants, Audio, Embeddings, Direct HTTP |
 | **Twilio** | `Twilio` | MessageResource, CallResource, Verify, Serverless, Direct HTTP |
+| **Amazon Web Services (AWS)** | `AWSSDK.Core`, `AWSSDK.S3` | AmazonS3Client, IAmazonS3, PutObjectAsync, GetObjectAsync, ForcePathStyle deprecation |
+| **Microsoft Azure** | `Azure.Storage.Blobs`, `Microsoft.Azure.Storage.Blob`, `WindowsAzure.Storage` | BlobServiceClient, BlobClient, CloudBlockBlob, UploadAsync, Modern v12 Migration |
 
 ---
 
@@ -145,7 +149,7 @@ dotnet test
 
 ## Running Automated Tests
 
-Run the full xUnit test suite (27 unit and end-to-end integration tests):
+Run the full xUnit test suite (44 unit and end-to-end integration tests):
 ```powershell
 dotnet test
 ```

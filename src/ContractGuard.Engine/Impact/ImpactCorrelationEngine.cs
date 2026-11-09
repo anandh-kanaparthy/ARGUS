@@ -65,6 +65,10 @@ public class ImpactCorrelationEngine : IImpactCorrelationEngine
                     }
 
                     // 2. Search for matching source usage evidence
+                    var delegatedMatch = providerUsages.FirstOrDefault(u =>
+                        u.EvidenceKind == EvidenceKind.DelegatedCall &&
+                        IsSymbolMatch(u.MatchedSymbol, change.AffectedSymbol));
+
                     var directSymbolMatch = providerUsages.FirstOrDefault(u =>
                         IsSymbolMatch(u.MatchedSymbol, change.AffectedSymbol));
 
@@ -80,8 +84,13 @@ public class ImpactCorrelationEngine : IImpactCorrelationEngine
                             u.MatchedSymbol.Contains(change.AffectedEndpoint, StringComparison.OrdinalIgnoreCase))
                         : null;
 
+                    var diMatch = providerUsages.FirstOrDefault(u =>
+                        u.EvidenceKind == EvidenceKind.DependencyInjectionRegistration &&
+                        (IsSymbolMatch(u.MatchedSymbol, change.AffectedSymbol) ||
+                         (!string.IsNullOrEmpty(change.AffectedSymbol) && u.MatchedSymbol.Contains(change.AffectedSymbol.Split('.')[0], StringComparison.OrdinalIgnoreCase))));
+
                     var anyProviderTypeUsage = providerUsages.FirstOrDefault(u =>
-                        u.EvidenceKind is EvidenceKind.ObjectCreation or EvidenceKind.MethodInvocation);
+                        u.EvidenceKind is EvidenceKind.ObjectCreation or EvidenceKind.MethodInvocation or EvidenceKind.DelegatedCall or EvidenceKind.DependencyInjectionRegistration);
 
                     // 3. Determine Confidence Level
                     ConfidenceLevel confidence;
@@ -89,19 +98,34 @@ public class ImpactCorrelationEngine : IImpactCorrelationEngine
                     string evidenceExplanation;
                     string uncertainties;
 
-                    if ((directSymbolMatch != null || fieldMatch != null || endpointMatch != null) && isVersionCertain)
+                    if (delegatedMatch != null && isVersionCertain)
+                    {
+                        confidence = ConfidenceLevel.Level3StrongCompatibilityEvidence;
+                        bestEvidence = delegatedMatch;
+                        evidenceExplanation = $"Installed dependency version '{effectiveVersion}' falls within affected range '{change.AffectedVersionRange}', and invocation was traced via delegation call chain: '{delegatedMatch.CallChain}' located at {delegatedMatch.Location}.";
+                        uncertainties = "Inter-procedural static call chain observed; runtime branching or dynamic overrides are not evaluated.";
+                    }
+                    else if ((directSymbolMatch != null || fieldMatch != null || endpointMatch != null) && isVersionCertain)
                     {
                         confidence = ConfidenceLevel.Level3StrongCompatibilityEvidence;
                         bestEvidence = fieldMatch ?? directSymbolMatch ?? endpointMatch;
                         evidenceExplanation = $"Installed dependency version '{effectiveVersion}' falls within affected range '{change.AffectedVersionRange}', and source code usage was directly located at {bestEvidence?.Location}.";
                         uncertainties = "Static analysis verifies syntax invocation; dynamic runtime guards or server-side overrides are not evaluated.";
                     }
-                    else if (directSymbolMatch != null || fieldMatch != null || endpointMatch != null)
+                    else if (delegatedMatch != null || directSymbolMatch != null || fieldMatch != null || endpointMatch != null)
                     {
                         confidence = ConfidenceLevel.Level2PotentiallyAffectedUsage;
-                        bestEvidence = fieldMatch ?? directSymbolMatch ?? endpointMatch;
-                        evidenceExplanation = $"Source code at {bestEvidence?.Location} invokes affected symbol or field, but dependency version '{effectiveVersion ?? "unknown"}' could not be definitively resolved from lock/assets files.";
+                        bestEvidence = delegatedMatch ?? fieldMatch ?? directSymbolMatch ?? endpointMatch;
+                        var chainNote = bestEvidence?.CallChain != null ? $" via call chain '{bestEvidence.CallChain}'" : "";
+                        evidenceExplanation = $"Source code at {bestEvidence?.Location} invokes affected symbol{chainNote}, but dependency version '{effectiveVersion ?? "unknown"}' could not be definitively resolved from lock/assets files.";
                         uncertainties = "Dependency resolved version is unverified. Run 'dotnet restore' to verify exact installed package version.";
+                    }
+                    else if (diMatch != null)
+                    {
+                        confidence = ConfidenceLevel.Level2PotentiallyAffectedUsage;
+                        bestEvidence = diMatch;
+                        evidenceExplanation = $"Service type '{diMatch.MatchedSymbol}' affected by change '{change.ChangeId}' is registered in Dependency Injection container at {diMatch.Location}.";
+                        uncertainties = "Dependency Injection registration indicates active service lifetime, but downstream execution call sites were not directly observed.";
                     }
                     else if (anyProviderTypeUsage != null)
                     {
@@ -118,7 +142,7 @@ public class ImpactCorrelationEngine : IImpactCorrelationEngine
                     }
 
                     // Deduplicate findings per change and location
-                    var dedupKey = $"{change.ChangeId}::{dep.PackageId}::{bestEvidence?.Location?.ToString() ?? "none"}";
+                    var dedupKey = $"{change.ChangeId}::{dep.PackageId}::{bestEvidence?.Location?.ToString() ?? "none"}::{bestEvidence?.CallChain ?? ""}";
                     if (!seenFindings.Add(dedupKey))
                     {
                         continue;
@@ -137,7 +161,8 @@ public class ImpactCorrelationEngine : IImpactCorrelationEngine
                         EvidenceExplanation: evidenceExplanation,
                         Uncertainties: uncertainties,
                         RecommendedAction: change.RecommendedAction,
-                        OfficialSourceUrl: change.SourceUrl
+                        OfficialSourceUrl: change.SourceUrl,
+                        CallChain: bestEvidence?.CallChain
                     );
 
                     findings.Add(finding);
@@ -154,6 +179,11 @@ public class ImpactCorrelationEngine : IImpactCorrelationEngine
 
     private static bool IsSymbolMatch(string usageSymbol, string changeSymbol)
     {
+        if (string.IsNullOrEmpty(usageSymbol) || string.IsNullOrEmpty(changeSymbol))
+        {
+            return false;
+        }
+
         if (usageSymbol.Equals(changeSymbol, StringComparison.OrdinalIgnoreCase))
         {
             return true;

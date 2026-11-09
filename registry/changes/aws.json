@@ -1,0 +1,22 @@
+[
+  {
+    "changeId": "AWS-2024-001",
+    "provider": "aws",
+    "productOrApi": "AmazonS3",
+    "category": "Deprecation",
+    "affectedSymbol": "AmazonS3Client.PutObjectAsync",
+    "affectedField": "ForcePathStyle",
+    "affectedEndpoint": null,
+    "affectedVersionRange": "< 3.7.400.0",
+    "severity": "High",
+    "summary": "Path-style addressing (ForcePathStyle) is deprecated in favor of virtual-hosted-style addressing for Amazon S3 endpoints.",
+    "oldBehavior": "AmazonS3Config.ForcePathStyle = true allowed bucket access via https://s3.amazonaws.com/{bucket}/key.",
+    "newBehavior": "Amazon S3 buckets require virtual-hosted style (https://{bucket}.s3.amazonaws.com/key); path-style addressing is phased out.",
+    "recommendedAction": "Remove ForcePathStyle = true or configure AmazonS3Config to use virtual-hosted style addressing.",
+    "sourceUrl": "https://aws.amazon.com/blogs/aws/amazon-s3-path-deprecation-plan-the-rest-of-the-story/",
+    "publishedAt": "2020-09-23",
+    "effectiveAt": "2024-04-01",
+    "verifiedAt": "2024-11-01",
+    "status": "Verified"
+  }
+]

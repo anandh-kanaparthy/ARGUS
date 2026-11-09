@@ -84,6 +84,10 @@ public static class TerminalReportFormatter
 
                 sb.AppendLine($"[{confLabel}] [{finding.Severity.ToString().ToUpperInvariant()}] {finding.Change.ChangeId} - {finding.Title}");
                 sb.AppendLine($"Location:    {locLabel}");
+                if (!string.IsNullOrEmpty(finding.CallChain))
+                {
+                    sb.AppendLine($"Call Chain:  {finding.CallChain}");
+                }
                 sb.AppendLine($"Provider:    {finding.Change.Provider.ToUpperInvariant()} (Package: {finding.InvolvedDependency.PackageId})");
                 sb.AppendLine($"Finding:     {finding.Change.Summary}");
                 sb.AppendLine($"Evidence:    {finding.EvidenceExplanation}");

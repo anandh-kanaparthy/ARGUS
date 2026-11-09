@@ -24,11 +24,14 @@ public class RoslynSourceAnalyzer : ISourceAnalyzer
         ["PaymentIntentCreateOptions"] = ("stripe", "Stripe.net"),
         ["PaymentIntentUpdateOptions"] = ("stripe", "Stripe.net"),
         ["ChargeService"] = ("stripe", "Stripe.net"),
+        ["ChargeCreateOptions"] = ("stripe", "Stripe.net"),
         ["CustomerService"] = ("stripe", "Stripe.net"),
         ["SubscriptionService"] = ("stripe", "Stripe.net"),
         ["StripeClient"] = ("stripe", "Stripe.net"),
         ["StripeConfiguration"] = ("stripe", "Stripe.net"),
         ["TokenService"] = ("stripe", "Stripe.net"),
+        ["RefundService"] = ("stripe", "Stripe.net"),
+        ["InvoiceService"] = ("stripe", "Stripe.net"),
 
         // OpenAI
         ["ChatClient"] = ("openai", "OpenAI"),
@@ -36,25 +39,84 @@ public class RoslynSourceAnalyzer : ISourceAnalyzer
         ["EmbeddingClient"] = ("openai", "OpenAI"),
         ["AudioClient"] = ("openai", "OpenAI"),
         ["AssistantClient"] = ("openai", "OpenAI"),
+        ["AzureOpenAIClient"] = ("openai", "Azure.AI.OpenAI"),
 
         // Twilio
         ["MessageResource"] = ("twilio", "Twilio"),
         ["CallResource"] = ("twilio", "Twilio"),
-        ["TwilioClient"] = ("twilio", "Twilio")
+        ["TwilioClient"] = ("twilio", "Twilio"),
+
+        // AWS SDK (S3 & Core)
+        ["AmazonS3Client"] = ("aws", "AWSSDK.S3"),
+        ["IAmazonS3"] = ("aws", "AWSSDK.S3"),
+        ["AmazonS3Config"] = ("aws", "AWSSDK.S3"),
+        ["PutObjectRequest"] = ("aws", "AWSSDK.S3"),
+        ["GetObjectRequest"] = ("aws", "AWSSDK.S3"),
+        ["DeleteObjectRequest"] = ("aws", "AWSSDK.S3"),
+        ["AmazonServiceClient"] = ("aws", "AWSSDK.Core"),
+        ["AWSCredentials"] = ("aws", "AWSSDK.Core"),
+
+        // Azure Storage SDK (Modern v12 & Legacy v11)
+        ["BlobServiceClient"] = ("azure", "Azure.Storage.Blobs"),
+        ["BlobContainerClient"] = ("azure", "Azure.Storage.Blobs"),
+        ["BlobClient"] = ("azure", "Azure.Storage.Blobs"),
+        ["CloudBlobClient"] = ("azure", "Microsoft.Azure.Storage.Blob"),
+        ["CloudBlobContainer"] = ("azure", "Microsoft.Azure.Storage.Blob"),
+        ["CloudBlockBlob"] = ("azure", "Microsoft.Azure.Storage.Blob"),
+        ["CloudStorageAccount"] = ("azure", "Microsoft.Azure.Storage.Common")
     };
 
     private static readonly Dictionary<string, (string Provider, string PackageId)> KnownNamespaces = new(StringComparer.OrdinalIgnoreCase)
     {
+        // Stripe
         ["Stripe"] = ("stripe", "Stripe.net"),
         ["Stripe.Checkout"] = ("stripe", "Stripe.net"),
         ["Stripe.BillingPortal"] = ("stripe", "Stripe.net"),
+
+        // OpenAI
         ["OpenAI"] = ("openai", "OpenAI"),
         ["OpenAI.Chat"] = ("openai", "OpenAI"),
         ["OpenAI.Embeddings"] = ("openai", "OpenAI"),
         ["Azure.AI.OpenAI"] = ("openai", "Azure.AI.OpenAI"),
+
+        // Twilio
         ["Twilio"] = ("twilio", "Twilio"),
-        ["Twilio.Rest.Api.V2010.Account"] = ("twilio", "Twilio")
+        ["Twilio.Rest.Api.V2010.Account"] = ("twilio", "Twilio"),
+
+        // AWS
+        ["Amazon"] = ("aws", "AWSSDK.Core"),
+        ["Amazon.S3"] = ("aws", "AWSSDK.S3"),
+        ["Amazon.S3.Model"] = ("aws", "AWSSDK.S3"),
+
+        // Azure
+        ["Azure.Storage.Blobs"] = ("azure", "Azure.Storage.Blobs"),
+        ["Azure.Storage.Blobs.Models"] = ("azure", "Azure.Storage.Blobs"),
+        ["Microsoft.Azure.Storage.Blob"] = ("azure", "Microsoft.Azure.Storage.Blob"),
+        ["Microsoft.WindowsAzure.Storage.Blob"] = ("azure", "WindowsAzure.Storage")
     };
+
+    private static readonly HashSet<string> DiRegistrationMethods = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "AddScoped",
+        "AddSingleton",
+        "AddTransient",
+        "AddHttpClient",
+        "AddAWSService",
+        "AddAzureClients",
+        "AddBlobServiceClient"
+    };
+
+    private sealed record ParsedFile(string RelativePath, SyntaxTree Tree, SyntaxNode Root);
+
+    private sealed record DelegatingMethod(
+        string ClassName,
+        string MethodName,
+        string SdkTargetSymbol,
+        string Provider,
+        string PackageId,
+        SourceLocation Location,
+        string? SubChain = null
+    );
 
     public Task<IReadOnlyList<SdkUsageEvidence>> AnalyzeProjectSourcesAsync(
         DiscoveredProject project,
@@ -63,6 +125,7 @@ public class RoslynSourceAnalyzer : ISourceAnalyzer
     {
         var evidenceList = new List<SdkUsageEvidence>();
         var sourceFiles = FindSourceFiles(project.ProjectDirectory);
+        var parsedFiles = new List<ParsedFile>();
 
         foreach (var file in sourceFiles)
         {
@@ -77,11 +140,40 @@ public class RoslynSourceAnalyzer : ISourceAnalyzer
                 var relativeFilePath = Path.GetRelativePath(project.ProjectDirectory, file)
                     .Replace('\\', '/');
 
-                AnalyzeSyntaxRoot(root, relativeFilePath, evidenceList);
+                parsedFiles.Add(new ParsedFile(relativeFilePath, syntaxTree, root));
             }
             catch
             {
                 // Unparseable source files are skipped gracefully without crashing scan
+            }
+        }
+
+        // Pass 1: File & Class-level analysis (Imports, Direct Calls, DI, and Delegator indexing)
+        var delegatingMethods = new List<DelegatingMethod>();
+        foreach (var parsed in parsedFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            AnalyzeDirectSymbols(parsed.Root, parsed.RelativePath, evidenceList, delegatingMethods);
+        }
+
+        // Pass 2: Multi-Hop Inter-Procedural Call Chaining across classes/files (up to 4 hops)
+        if (delegatingMethods.Count > 0)
+        {
+            var activeDelegators = new List<DelegatingMethod>(delegatingMethods);
+            for (int hop = 0; hop < 4; hop++)
+            {
+                var newDelegators = new List<DelegatingMethod>();
+                foreach (var parsed in parsedFiles)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    AnalyzeCallChains(parsed.Root, parsed.RelativePath, activeDelegators, evidenceList, newDelegators);
+                }
+
+                if (newDelegators.Count == 0)
+                {
+                    break;
+                }
+                activeDelegators = newDelegators;
             }
         }
 
@@ -139,37 +231,73 @@ public class RoslynSourceAnalyzer : ISourceAnalyzer
         return files;
     }
 
-    private static void AnalyzeSyntaxRoot(SyntaxNode root, string relativeFilePath, List<SdkUsageEvidence> evidenceList)
+    private static void AnalyzeDirectSymbols(
+        SyntaxNode root,
+        string relativeFilePath,
+        List<SdkUsageEvidence> evidenceList,
+        List<DelegatingMethod> delegatingMethods)
     {
-        // 1. Check using directives
-        var activeNamespaces = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // 1. Using directives
         foreach (var usingDirective in root.DescendantNodes().OfType<UsingDirectiveSyntax>())
         {
             var ns = usingDirective.Name?.ToString();
-            if (!string.IsNullOrEmpty(ns))
+            if (!string.IsNullOrEmpty(ns) && KnownNamespaces.TryGetValue(ns, out var provMapping))
             {
-                activeNamespaces.Add(ns);
-                if (KnownNamespaces.TryGetValue(ns, out var provMapping))
+                var span = usingDirective.GetLocation().GetLineSpan();
+                evidenceList.Add(new SdkUsageEvidence(
+                    Provider: provMapping.Provider,
+                    PackageId: provMapping.PackageId,
+                    MatchedSymbol: ns,
+                    Namespace: ns,
+                    TypeName: null,
+                    MemberName: null,
+                    EvidenceKind: EvidenceKind.UsingDirective,
+                    Location: new SourceLocation(relativeFilePath, span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, span.EndLinePosition.Line + 1, span.EndLinePosition.Character + 1),
+                    CodeSnippet: usingDirective.ToString().Trim(),
+                    Detail: $"Imported provider namespace '{ns}'"
+                ));
+            }
+        }
+
+        // 2. Dependency Injection (DI) Registrations (e.g. services.AddScoped<PaymentIntentService>())
+        foreach (var invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
+        {
+            if (invocation.Expression is MemberAccessExpressionSyntax memberAccess)
+            {
+                var methodName = memberAccess.Name.Identifier.Text;
+                if (DiRegistrationMethods.Contains(methodName))
                 {
-                    var span = usingDirective.GetLocation().GetLineSpan();
-                    evidenceList.Add(new SdkUsageEvidence(
-                        Provider: provMapping.Provider,
-                        PackageId: provMapping.PackageId,
-                        MatchedSymbol: ns,
-                        Namespace: ns,
-                        TypeName: null,
-                        MemberName: null,
-                        EvidenceKind: EvidenceKind.UsingDirective,
-                        Location: new SourceLocation(relativeFilePath, span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, span.EndLinePosition.Line + 1, span.EndLinePosition.Character + 1),
-                        CodeSnippet: usingDirective.ToString().Trim(),
-                        Detail: $"Imported provider namespace '{ns}'"
-                    ));
+                    if (memberAccess.Name is GenericNameSyntax genericName)
+                    {
+                        foreach (var typeArg in genericName.TypeArgumentList.Arguments)
+                        {
+                            var typeArgName = typeArg.ToString();
+                            if (KnownTypes.TryGetValue(typeArgName, out var provMapping))
+                            {
+                                var span = invocation.GetLocation().GetLineSpan();
+                                evidenceList.Add(new SdkUsageEvidence(
+                                    Provider: provMapping.Provider,
+                                    PackageId: provMapping.PackageId,
+                                    MatchedSymbol: typeArgName,
+                                    Namespace: null,
+                                    TypeName: typeArgName,
+                                    MemberName: null,
+                                    EvidenceKind: EvidenceKind.DependencyInjectionRegistration,
+                                    Location: new SourceLocation(relativeFilePath, span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, span.EndLinePosition.Line + 1, span.EndLinePosition.Character + 1),
+                                    CodeSnippet: TruncateSnippet(invocation.ToString()),
+                                    Detail: $"Registered SDK type '{typeArgName}' via '{methodName}' in Dependency Injection container"
+                                ));
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        // Variable and field type tracking for accurate receiver resolution
+        // 3. Class-level tracking (Constructors, Fields, Properties, and Methods)
         var variableTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        // Track local variable declarations
         foreach (var variable in root.DescendantNodes().OfType<VariableDeclaratorSyntax>())
         {
             if (variable.Parent is VariableDeclarationSyntax varDecl)
@@ -179,9 +307,44 @@ public class RoslynSourceAnalyzer : ISourceAnalyzer
                 {
                     variableTypes[variable.Identifier.Text] = typeName;
                 }
+                else if (variable.Initializer?.Value is ObjectCreationExpressionSyntax objCreation)
+                {
+                    var initType = objCreation.Type.ToString();
+                    if (KnownTypes.ContainsKey(initType))
+                    {
+                        variableTypes[variable.Identifier.Text] = initType;
+                    }
+                }
             }
         }
 
+        // Track method parameters
+        foreach (var method in root.DescendantNodes().OfType<MethodDeclarationSyntax>())
+        {
+            foreach (var param in method.ParameterList.Parameters)
+            {
+                var paramTypeName = param.Type?.ToString();
+                if (paramTypeName != null && KnownTypes.ContainsKey(paramTypeName))
+                {
+                    variableTypes[param.Identifier.Text] = paramTypeName;
+                }
+            }
+        }
+
+        // Track local function parameters
+        foreach (var localFunc in root.DescendantNodes().OfType<LocalFunctionStatementSyntax>())
+        {
+            foreach (var param in localFunc.ParameterList.Parameters)
+            {
+                var paramTypeName = param.Type?.ToString();
+                if (paramTypeName != null && KnownTypes.ContainsKey(paramTypeName))
+                {
+                    variableTypes[param.Identifier.Text] = paramTypeName;
+                }
+            }
+        }
+
+        // Track field declarations
         foreach (var field in root.DescendantNodes().OfType<FieldDeclarationSyntax>())
         {
             var typeName = field.Declaration.Type.ToString();
@@ -194,7 +357,61 @@ public class RoslynSourceAnalyzer : ISourceAnalyzer
             }
         }
 
-        // 2. Object creation expressions (e.g. new PaymentIntentService(), new PaymentIntentCreateOptions { ... })
+        // Track property declarations
+        foreach (var prop in root.DescendantNodes().OfType<PropertyDeclarationSyntax>())
+        {
+            var typeName = prop.Type.ToString();
+            if (KnownTypes.ContainsKey(typeName))
+            {
+                variableTypes[prop.Identifier.Text] = typeName;
+            }
+        }
+
+        // Track constructor parameters and primary constructors
+        foreach (var typeDecl in root.DescendantNodes().OfType<TypeDeclarationSyntax>())
+        {
+            // Primary constructor parameters (C# 12)
+            if (typeDecl.ParameterList != null)
+            {
+                foreach (var param in typeDecl.ParameterList.Parameters)
+                {
+                    var paramTypeName = param.Type?.ToString();
+                    if (paramTypeName != null && KnownTypes.ContainsKey(paramTypeName))
+                    {
+                        variableTypes[param.Identifier.Text] = paramTypeName;
+                    }
+                }
+            }
+
+            // Standard constructors
+            foreach (var ctor in typeDecl.Members.OfType<ConstructorDeclarationSyntax>())
+            {
+                foreach (var param in ctor.ParameterList.Parameters)
+                {
+                    var paramTypeName = param.Type?.ToString();
+                    if (paramTypeName != null && KnownTypes.ContainsKey(paramTypeName))
+                    {
+                        variableTypes[param.Identifier.Text] = paramTypeName;
+                    }
+                }
+
+                // Constructor body assignments: _field = param;
+                if (ctor.Body != null)
+                {
+                    foreach (var assign in ctor.Body.DescendantNodes().OfType<AssignmentExpressionSyntax>())
+                    {
+                        var left = ExtractReceiverName(assign.Left);
+                        var right = assign.Right.ToString();
+                        if (variableTypes.TryGetValue(right, out var rightType))
+                        {
+                            variableTypes[left] = rightType;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Object creation expressions (e.g. new PaymentIntentService(), new AmazonS3Config { ForcePathStyle = true })
         foreach (var objCreation in root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>())
         {
             var typeName = objCreation.Type.ToString();
@@ -214,7 +431,7 @@ public class RoslynSourceAnalyzer : ISourceAnalyzer
                     Detail: $"Instantiated SDK type '{typeName}'"
                 ));
 
-                // Check object initializers for parameter/field usage (e.g. PaymentMethodTypes = ...)
+                // Check object initializers for parameter/field usage (e.g. PaymentMethodTypes = ..., ForcePathStyle = ...)
                 if (objCreation.Initializer != null)
                 {
                     foreach (var expr in objCreation.Initializer.Expressions)
@@ -241,12 +458,12 @@ public class RoslynSourceAnalyzer : ISourceAnalyzer
             }
         }
 
-        // 3. Invocation expressions (e.g. _intentService.CreateAsync(options))
+        // 5. Invocation expressions (e.g. _intentService.CreateAsync(options), _s3Client.PutObjectAsync(req))
         foreach (var invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
         {
             if (invocation.Expression is MemberAccessExpressionSyntax memberAccess)
             {
-                var receiver = memberAccess.Expression.ToString();
+                var receiver = ExtractReceiverName(memberAccess.Expression);
                 var methodName = memberAccess.Name.Identifier.Text;
 
                 string? resolvedType = null;
@@ -262,23 +479,40 @@ public class RoslynSourceAnalyzer : ISourceAnalyzer
                 if (resolvedType != null && KnownTypes.TryGetValue(resolvedType, out var provMapping))
                 {
                     var span = invocation.GetLocation().GetLineSpan();
+                    var matchedSymbol = $"{resolvedType}.{methodName}";
+                    var loc = new SourceLocation(relativeFilePath, span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, span.EndLinePosition.Line + 1, span.EndLinePosition.Character + 1);
+
                     evidenceList.Add(new SdkUsageEvidence(
                         Provider: provMapping.Provider,
                         PackageId: provMapping.PackageId,
-                        MatchedSymbol: $"{resolvedType}.{methodName}",
+                        MatchedSymbol: matchedSymbol,
                         Namespace: null,
                         TypeName: resolvedType,
                         MemberName: methodName,
                         EvidenceKind: EvidenceKind.MethodInvocation,
-                        Location: new SourceLocation(relativeFilePath, span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, span.EndLinePosition.Line + 1, span.EndLinePosition.Character + 1),
+                        Location: loc,
                         CodeSnippet: TruncateSnippet(invocation.ToString()),
                         Detail: $"Invoked SDK method '{resolvedType}.{methodName}'"
                     ));
+
+                    // Register enclosing member as a delegating method for inter-procedural chaining
+                    var (enclosingClass, enclosingMethod) = GetEnclosingMember(invocation);
+                    if (enclosingClass != "Global" && enclosingMethod != "Anonymous")
+                    {
+                        delegatingMethods.Add(new DelegatingMethod(
+                            ClassName: enclosingClass,
+                            MethodName: enclosingMethod,
+                            SdkTargetSymbol: matchedSymbol,
+                            Provider: provMapping.Provider,
+                            PackageId: provMapping.PackageId,
+                            Location: loc
+                        ));
+                    }
                 }
             }
         }
 
-        // 4. HTTP client endpoint calls and BaseAddress inspection
+        // 6. Direct HTTP client endpoints
         foreach (var literal in root.DescendantNodes().OfType<LiteralExpressionSyntax>())
         {
             var text = literal.Token.ValueText;
@@ -286,53 +520,167 @@ public class RoslynSourceAnalyzer : ISourceAnalyzer
 
             if (text.Contains("api.stripe.com", StringComparison.OrdinalIgnoreCase))
             {
-                var span = literal.GetLocation().GetLineSpan();
-                evidenceList.Add(new SdkUsageEvidence(
-                    Provider: "stripe",
-                    PackageId: "Stripe.net",
-                    MatchedSymbol: text,
-                    Namespace: null,
-                    TypeName: "HttpClient",
-                    MemberName: null,
-                    EvidenceKind: EvidenceKind.HttpClientEndpoint,
-                    Location: new SourceLocation(relativeFilePath, span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, span.EndLinePosition.Line + 1, span.EndLinePosition.Character + 1),
-                    CodeSnippet: TruncateSnippet(literal.ToString()),
-                    Detail: $"Direct HTTP endpoint reference to Stripe API: '{text}'"
-                ));
+                AddHttpEvidence("stripe", "Stripe.net", text, literal, relativeFilePath, evidenceList);
             }
             else if (text.Contains("api.openai.com", StringComparison.OrdinalIgnoreCase))
             {
-                var span = literal.GetLocation().GetLineSpan();
-                evidenceList.Add(new SdkUsageEvidence(
-                    Provider: "openai",
-                    PackageId: "OpenAI",
-                    MatchedSymbol: text,
-                    Namespace: null,
-                    TypeName: "HttpClient",
-                    MemberName: null,
-                    EvidenceKind: EvidenceKind.HttpClientEndpoint,
-                    Location: new SourceLocation(relativeFilePath, span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, span.EndLinePosition.Line + 1, span.EndLinePosition.Character + 1),
-                    CodeSnippet: TruncateSnippet(literal.ToString()),
-                    Detail: $"Direct HTTP endpoint reference to OpenAI API: '{text}'"
-                ));
+                AddHttpEvidence("openai", "OpenAI", text, literal, relativeFilePath, evidenceList);
             }
             else if (text.Contains("api.twilio.com", StringComparison.OrdinalIgnoreCase))
             {
-                var span = literal.GetLocation().GetLineSpan();
-                evidenceList.Add(new SdkUsageEvidence(
-                    Provider: "twilio",
-                    PackageId: "Twilio",
-                    MatchedSymbol: text,
-                    Namespace: null,
-                    TypeName: "HttpClient",
-                    MemberName: null,
-                    EvidenceKind: EvidenceKind.HttpClientEndpoint,
-                    Location: new SourceLocation(relativeFilePath, span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, span.EndLinePosition.Line + 1, span.EndLinePosition.Character + 1),
-                    CodeSnippet: TruncateSnippet(literal.ToString()),
-                    Detail: $"Direct HTTP endpoint reference to Twilio API: '{text}'"
-                ));
+                AddHttpEvidence("twilio", "Twilio", text, literal, relativeFilePath, evidenceList);
+            }
+            else if (text.Contains("s3.amazonaws.com", StringComparison.OrdinalIgnoreCase))
+            {
+                AddHttpEvidence("aws", "AWSSDK.S3", text, literal, relativeFilePath, evidenceList);
+            }
+            else if (text.Contains("blob.core.windows.net", StringComparison.OrdinalIgnoreCase))
+            {
+                AddHttpEvidence("azure", "Azure.Storage.Blobs", text, literal, relativeFilePath, evidenceList);
             }
         }
+    }
+
+    private static void AnalyzeCallChains(
+        SyntaxNode root,
+        string relativeFilePath,
+        IReadOnlyList<DelegatingMethod> delegatingMethods,
+        List<SdkUsageEvidence> evidenceList,
+        List<DelegatingMethod> newDelegators)
+    {
+        // Map delegator method names for quick lookup
+        var delegatorMap = delegatingMethods
+            .GroupBy(d => d.MethodName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+
+        foreach (var invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
+        {
+            string? invokedMethodName = null;
+            string? receiver = null;
+
+            if (invocation.Expression is MemberAccessExpressionSyntax memberAccess)
+            {
+                invokedMethodName = memberAccess.Name.Identifier.Text;
+                receiver = ExtractReceiverName(memberAccess.Expression);
+            }
+            else if (invocation.Expression is IdentifierNameSyntax identifier)
+            {
+                invokedMethodName = identifier.Identifier.Text;
+            }
+
+            if (string.IsNullOrEmpty(invokedMethodName) || !delegatorMap.TryGetValue(invokedMethodName, out var matches))
+            {
+                continue;
+            }
+
+            var (callerClass, callerMethod) = GetEnclosingMember(invocation);
+
+            foreach (var match in matches)
+            {
+                // Prevent self-recursion cycles
+                if (callerClass.Equals(match.ClassName, StringComparison.OrdinalIgnoreCase) &&
+                    callerMethod.Equals(match.MethodName, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var span = invocation.GetLocation().GetLineSpan();
+                var loc = new SourceLocation(relativeFilePath, span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, span.EndLinePosition.Line + 1, span.EndLinePosition.Character + 1);
+
+                var callChain = !string.IsNullOrEmpty(match.SubChain)
+                    ? $"{callerClass}.{callerMethod} -> {match.SubChain}"
+                    : $"{callerClass}.{callerMethod} -> {match.ClassName}.{match.MethodName} -> {match.SdkTargetSymbol}";
+
+                evidenceList.Add(new SdkUsageEvidence(
+                    Provider: match.Provider,
+                    PackageId: match.PackageId,
+                    MatchedSymbol: match.SdkTargetSymbol,
+                    Namespace: null,
+                    TypeName: match.ClassName,
+                    MemberName: match.MethodName,
+                    EvidenceKind: EvidenceKind.DelegatedCall,
+                    Location: loc,
+                    CodeSnippet: TruncateSnippet(invocation.ToString()),
+                    Detail: $"Delegated call to SDK symbol '{match.SdkTargetSymbol}' via call chain: '{callChain}'",
+                    CallChain: callChain
+                ));
+
+                if (callerClass != "Global" && callerMethod != "Anonymous")
+                {
+                    newDelegators.Add(new DelegatingMethod(
+                        ClassName: callerClass,
+                        MethodName: callerMethod,
+                        SdkTargetSymbol: match.SdkTargetSymbol,
+                        Provider: match.Provider,
+                        PackageId: match.PackageId,
+                        Location: loc,
+                        SubChain: callChain
+                    ));
+                }
+            }
+        }
+    }
+
+    private static (string ClassName, string MethodName) GetEnclosingMember(SyntaxNode node)
+    {
+        var method = node.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+        var localFunc = node.Ancestors().OfType<LocalFunctionStatementSyntax>().FirstOrDefault();
+        var constructor = node.Ancestors().OfType<ConstructorDeclarationSyntax>().FirstOrDefault();
+        var typeDecl = node.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault();
+
+        var className = typeDecl?.Identifier.Text ?? "Global";
+        string methodName;
+
+        if (localFunc != null)
+        {
+            methodName = localFunc.Identifier.Text;
+        }
+        else if (method != null)
+        {
+            methodName = method.Identifier.Text;
+        }
+        else if (constructor != null)
+        {
+            methodName = constructor.Identifier.Text;
+        }
+        else
+        {
+            methodName = "Anonymous";
+        }
+
+        return (className, methodName);
+    }
+
+    private static string ExtractReceiverName(ExpressionSyntax expr)
+    {
+        if (expr is MemberAccessExpressionSyntax ma && ma.Expression is ThisExpressionSyntax)
+        {
+            return ma.Name.Identifier.Text;
+        }
+        return expr.ToString();
+    }
+
+    private static void AddHttpEvidence(
+        string provider,
+        string packageId,
+        string text,
+        LiteralExpressionSyntax literal,
+        string relativeFilePath,
+        List<SdkUsageEvidence> evidenceList)
+    {
+        var span = literal.GetLocation().GetLineSpan();
+        evidenceList.Add(new SdkUsageEvidence(
+            Provider: provider,
+            PackageId: packageId,
+            MatchedSymbol: text,
+            Namespace: null,
+            TypeName: "HttpClient",
+            MemberName: null,
+            EvidenceKind: EvidenceKind.HttpClientEndpoint,
+            Location: new SourceLocation(relativeFilePath, span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, span.EndLinePosition.Line + 1, span.EndLinePosition.Character + 1),
+            CodeSnippet: TruncateSnippet(literal.ToString()),
+            Detail: $"Direct HTTP endpoint reference to {provider.ToUpperInvariant()} API: '{text}'"
+        ));
     }
 
     private static string TruncateSnippet(string snippet)

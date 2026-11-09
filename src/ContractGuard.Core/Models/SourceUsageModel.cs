@@ -21,7 +21,9 @@ public enum EvidenceKind
     MemberAccess,
     UsingDirective,
     HttpClientEndpoint,
-    ConfigurationKey
+    ConfigurationKey,
+    DependencyInjectionRegistration,
+    DelegatedCall
 }
 
 public record SdkUsageEvidence(
@@ -34,5 +36,6 @@ public record SdkUsageEvidence(
     EvidenceKind EvidenceKind,
     SourceLocation Location,
     string CodeSnippet,
-    string Detail
+    string Detail,
+    string? CallChain = null
 );

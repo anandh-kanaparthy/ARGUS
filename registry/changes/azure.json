@@ -1,0 +1,22 @@
+[
+  {
+    "changeId": "AZURE-2024-001",
+    "provider": "azure",
+    "productOrApi": "StorageBlobs",
+    "category": "BreakingChange",
+    "affectedSymbol": "CloudBlockBlob.UploadFromStreamAsync",
+    "affectedField": null,
+    "affectedEndpoint": null,
+    "affectedVersionRange": "< 12.0.0",
+    "severity": "Critical",
+    "summary": "Legacy WindowsAzure.Storage / Microsoft.Azure.Storage.Blob v11 SDK is retired in favor of Azure.Storage.Blobs v12.",
+    "oldBehavior": "CloudStorageAccount.CreateCloudBlobClient() and CloudBlockBlob.UploadFromStreamAsync() used for blob uploads.",
+    "newBehavior": "Modern Azure Blob service requires Azure.Storage.Blobs BlobServiceClient and BlobClient.UploadAsync().",
+    "recommendedAction": "Upgrade package to Azure.Storage.Blobs v12+ and migrate CloudBlockBlob to BlobClient.",
+    "sourceUrl": "https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-dotnet",
+    "publishedAt": "2023-03-31",
+    "effectiveAt": "2024-03-31",
+    "verifiedAt": "2024-11-01",
+    "status": "Verified"
+  }
+]

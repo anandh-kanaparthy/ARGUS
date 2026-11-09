@@ -61,7 +61,9 @@ public static class PrSummaryFormatter
                 };
 
                 var locStr = finding.Location != null
-                    ? $"`{finding.Location.FilePath}:{finding.Location.StartLine}`"
+                    ? (!string.IsNullOrEmpty(finding.CallChain)
+                        ? $"`{finding.Location.FilePath}:{finding.Location.StartLine}`<br>⛓️ <code>{finding.CallChain}</code>"
+                        : $"`{finding.Location.FilePath}:{finding.Location.StartLine}`")
                     : "`(Package level)`";
 
                 var symbolStr = !string.IsNullOrEmpty(finding.Change.AffectedField)

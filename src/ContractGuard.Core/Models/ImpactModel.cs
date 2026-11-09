@@ -25,5 +25,6 @@ public record ImpactFinding(
     string EvidenceExplanation,
     string Uncertainties,
     string RecommendedAction,
-    string OfficialSourceUrl
+    string OfficialSourceUrl,
+    string? CallChain = null
 );
