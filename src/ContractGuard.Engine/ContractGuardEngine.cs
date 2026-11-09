@@ -122,4 +122,8 @@ public class ContractGuardEngine
     public string FormatTerminalReport(CompatibilityReport report) => TerminalReportFormatter.Format(report);
 
     public string FormatJsonReport(CompatibilityReport report) => JsonReportFormatter.Format(report);
+
+    public string FormatSarifReport(CompatibilityReport report) => SarifReportFormatter.Format(report);
+
+    public string FormatPrSummary(CompatibilityReport report) => PrSummaryFormatter.Format(report);
 }

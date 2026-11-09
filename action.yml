@@ -1,0 +1,115 @@
+name: 'ARGUS — Third-Party API Dependency Intelligence'
+description: 'Detects third-party API breaking changes and correlates them to actual source code locations using Roslyn.'
+author: 'ARGUS Contributors'
+
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  target-path:
+    description: 'Path to solution (.sln), project (.csproj), or directory to scan'
+    required: false
+    default: '.'
+  format:
+    description: 'Console output format: terminal, json, sarif, or summary'
+    required: false
+    default: 'terminal'
+  sarif-file:
+    description: 'File path to export SARIF v2.1.0 log for GitHub Code Scanning'
+    required: false
+    default: 'argus-results.sarif'
+  pr-summary-file:
+    description: 'File path to write GitHub Pull Request Markdown summary'
+    required: false
+    default: 'argus-summary.md'
+  severity:
+    description: 'Minimum severity threshold: Low, Medium, High, or Critical'
+    required: false
+    default: 'Low'
+  confidence:
+    description: 'Minimum confidence threshold: Level0DependencyDetected, Level1ProviderUsageDetected, Level2PotentiallyAffectedUsage, Level3StrongCompatibilityEvidence'
+    required: false
+    default: 'Level0DependencyDetected'
+  fail-on-risk:
+    description: 'Fail the action step (exit code 1) if matching compatibility risks are found'
+    required: false
+    default: 'false'
+  annotations:
+    description: 'Emit GitHub workflow log annotations (::error / ::warning) on pull request files'
+    required: false
+    default: 'true'
+
+outputs:
+  sarif-path:
+    description: 'Path to the generated SARIF v2.1.0 file'
+    value: ${{ inputs.sarif-file }}
+  pr-summary-path:
+    description: 'Path to the generated PR Markdown summary file'
+    value: ${{ inputs.pr-summary-file }}
+  has-risks:
+    description: 'Whether any compatibility risks were identified ("true" or "false")'
+    value: ${{ steps.run-scan.outputs.has-risks }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run ARGUS Scan
+      id: run-scan
+      shell: bash
+      run: |
+        ARGS=("scan" "${{ inputs.target-path }}")
+        ARGS+=("--format" "${{ inputs.format }}")
+
+        if [ -n "${{ inputs.sarif-file }}" ]; then
+          ARGS+=("--sarif" "${{ inputs.sarif-file }}")
+        fi
+
+        if [ -n "${{ inputs.pr-summary-file }}" ]; then
+          ARGS+=("--pr-summary" "${{ inputs.pr-summary-file }}")
+        fi
+
+        if [ "${{ inputs.annotations }}" = "true" ]; then
+          ARGS+=("--github-annotation")
+        fi
+
+        if [ -n "${{ inputs.severity }}" ]; then
+          ARGS+=("--severity" "${{ inputs.severity }}")
+        fi
+
+        if [ -n "${{ inputs.confidence }}" ]; then
+          ARGS+=("--confidence" "${{ inputs.confidence }}")
+        fi
+
+        if [ "${{ inputs.fail-on-risk }}" = "true" ]; then
+          ARGS+=("--fail-on-risk")
+        fi
+
+        CLI_PROJ="${{ github.action_path }}/src/ContractGuard.Cli/ContractGuard.Cli.csproj"
+
+        echo "Executing ARGUS Scan..."
+        if [ -f "$CLI_PROJ" ]; then
+          dotnet run --project "$CLI_PROJ" -- "${ARGS[@]}"
+          SCAN_EXIT_CODE=$?
+        else
+          # Fallback to globally installed 'argus' tool if action repository is referenced as external
+          argus "${ARGS[@]}"
+          SCAN_EXIT_CODE=$?
+        fi
+
+        # Check if high-confidence risks or findings exist
+        if [ $SCAN_EXIT_CODE -eq 1 ]; then
+          echo "has-risks=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "has-risks=false" >> "$GITHUB_OUTPUT"
+        fi
+
+        # Append PR Summary to GitHub Step Summary
+        if [ -f "${{ inputs.pr-summary-file }}" ] && [ -n "$GITHUB_STEP_SUMMARY" ]; then
+          cat "${{ inputs.pr-summary-file }}" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+        if [ $SCAN_EXIT_CODE -ne 0 ] && [ "${{ inputs.fail-on-risk }}" = "true" ]; then
+          echo "::error::ARGUS detected compatibility risks in third-party API dependencies."
+          exit $SCAN_EXIT_CODE
+        fi

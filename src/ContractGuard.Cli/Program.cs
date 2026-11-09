@@ -76,8 +76,11 @@ public static class Program
           help                     Display this help screen
 
         OPTIONS (scan):
-          --format <terminal|json> Output format (default: terminal)
-          --output <file>          Write report to file (e.g. report.json)
+          --format <format>        Output format: terminal, json, sarif, summary (default: terminal)
+          --output <file>          Write report to file (e.g. report.json, report.sarif)
+          --sarif <file>           Export SARIF v2.1.0 log to file for GitHub Code Scanning
+          --pr-summary <file>      Export GitHub Pull Request Markdown summary to file
+          --github-annotation      Emit GitHub Actions workflow log annotations (::error / ::warning)
           --severity <level>       Filter minimum severity (Low, Medium, High, Critical)
           --confidence <level>     Filter minimum confidence (Level0 to Level4)
           --fail-on-risk           Exit with code 1 if matching compatibility risks are found
@@ -85,6 +88,7 @@ public static class Program
         EXAMPLES:
           argus scan .
           argus scan ./src/PaymentService.csproj --format json
+          argus scan . --sarif argus.sarif --pr-summary summary.md
           argus scan . --output report.json --fail-on-risk
           argus registry validate ./registry
 
@@ -120,6 +124,9 @@ public static class Program
         string targetPath = ".";
         string format = "terminal";
         string? outputFile = null;
+        string? sarifFile = null;
+        string? prSummaryFile = null;
+        bool emitAnnotations = false;
         bool failOnRisk = false;
         ChangeSeverity minSeverity = ChangeSeverity.Low;
         ConfidenceLevel minConfidence = ConfidenceLevel.Level0DependencyDetected;
@@ -134,6 +141,18 @@ public static class Program
             else if (arg is "--output" or "-o" && i + 1 < args.Length)
             {
                 outputFile = args[++i];
+            }
+            else if (arg is "--sarif" && i + 1 < args.Length)
+            {
+                sarifFile = args[++i];
+            }
+            else if (arg is "--pr-summary" && i + 1 < args.Length)
+            {
+                prSummaryFile = args[++i];
+            }
+            else if (arg is "--github-annotation")
+            {
+                emitAnnotations = true;
             }
             else if (arg is "--severity" && i + 1 < args.Length)
             {
@@ -169,29 +188,80 @@ public static class Program
                 .Where(f => f.Severity >= minSeverity && f.Confidence >= minConfidence)
                 .ToList();
 
-            if (format == "json")
-            {
-                var json = engine.FormatJsonReport(report with { Findings = filteredFindings });
-                if (outputFile != null)
-                {
-                    await File.WriteAllTextAsync(outputFile, json);
-                    Console.WriteLine($"Report written to {outputFile}");
-                }
-                else
-                {
-                    Console.WriteLine(json);
-                }
-            }
-            else
-            {
-                var text = engine.FormatTerminalReport(report with { Findings = filteredFindings });
-                Console.WriteLine(text);
+            var filteredReport = report with { Findings = filteredFindings };
 
-                if (outputFile != null)
-                {
-                    await File.WriteAllTextAsync(outputFile, text);
-                    Console.WriteLine($"Report written to {outputFile}");
-                }
+            // Primary format output
+            switch (format)
+            {
+                case "json":
+                    var json = engine.FormatJsonReport(filteredReport);
+                    if (outputFile != null)
+                    {
+                        await File.WriteAllTextAsync(outputFile, json);
+                        Console.WriteLine($"JSON report written to {outputFile}");
+                    }
+                    else
+                    {
+                        Console.WriteLine(json);
+                    }
+                    break;
+
+                case "sarif":
+                    var sarif = engine.FormatSarifReport(filteredReport);
+                    if (outputFile != null)
+                    {
+                        await File.WriteAllTextAsync(outputFile, sarif);
+                        Console.WriteLine($"SARIF report written to {outputFile}");
+                    }
+                    else
+                    {
+                        Console.WriteLine(sarif);
+                    }
+                    break;
+
+                case "summary":
+                    var summary = engine.FormatPrSummary(filteredReport);
+                    if (outputFile != null)
+                    {
+                        await File.WriteAllTextAsync(outputFile, summary);
+                        Console.WriteLine($"PR Summary written to {outputFile}");
+                    }
+                    else
+                    {
+                        Console.WriteLine(summary);
+                    }
+                    break;
+
+                default: // terminal
+                    var text = engine.FormatTerminalReport(filteredReport);
+                    Console.WriteLine(text);
+                    if (outputFile != null)
+                    {
+                        await File.WriteAllTextAsync(outputFile, text);
+                        Console.WriteLine($"Report written to {outputFile}");
+                    }
+                    break;
+            }
+
+            // Optional secondary file exports
+            if (sarifFile != null && format != "sarif")
+            {
+                var sarif = engine.FormatSarifReport(filteredReport);
+                await File.WriteAllTextAsync(sarifFile, sarif);
+                Console.WriteLine($"SARIF export saved to {sarifFile}");
+            }
+
+            if (prSummaryFile != null && format != "summary")
+            {
+                var summary = engine.FormatPrSummary(filteredReport);
+                await File.WriteAllTextAsync(prSummaryFile, summary);
+                Console.WriteLine($"PR Summary export saved to {prSummaryFile}");
+            }
+
+            // Emit GitHub workflow annotations if enabled
+            if (emitAnnotations)
+            {
+                EmitGitHubWorkflowAnnotations(filteredFindings);
             }
 
             if (failOnRisk && filteredFindings.Count > 0)
@@ -207,6 +277,24 @@ public static class Program
             Console.Error.WriteLine($"\n[ERROR] Scan failed: {ex.Message}");
             Console.ResetColor();
             return 2;
+        }
+    }
+
+    private static void EmitGitHubWorkflowAnnotations(IReadOnlyList<ImpactFinding> findings)
+    {
+        foreach (var finding in findings)
+        {
+            var isError = finding.Severity is ChangeSeverity.Critical or ChangeSeverity.High &&
+                          finding.Confidence == ConfidenceLevel.Level3StrongCompatibilityEvidence;
+
+            var cmd = isError ? "error" : "warning";
+            var file = finding.Location?.FilePath ?? finding.InvolvedDependency.ProjectPath;
+            var line = finding.Location?.StartLine ?? 1;
+            var col = finding.Location?.StartColumn ?? 1;
+            var title = $"{finding.Change.Provider.ToUpperInvariant()}: {finding.Change.ChangeId}";
+            var message = $"{finding.Change.Summary}. Action: {finding.RecommendedAction}";
+
+            Console.WriteLine($"::{cmd} file={file},line={line},col={col},title={title}::{message}");
         }
     }
 

@@ -1,0 +1,49 @@
+name: "ARGUS Dependency Intelligence"
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write # Required for uploading SARIF to GitHub Code Scanning
+  pull-requests: write   # Required for adding PR annotations
+
+jobs:
+  argus-scan:
+    name: "Scan Third-Party API Dependencies"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore Dependencies
+        run: dotnet restore
+
+      - name: Run ARGUS Action
+        uses: ./
+        with:
+          target-path: '.'
+          format: 'terminal'
+          sarif-file: 'argus-results.sarif'
+          pr-summary-file: 'argus-summary.md'
+          annotations: 'true'
+          severity: 'Low'
+          confidence: 'Level0DependencyDetected'
+          fail-on-risk: 'false'
+
+      - name: Upload SARIF to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        if: always() && hashFiles('argus-results.sarif') != ''
+        with:
+          sarif_file: 'argus-results.sarif'
+          category: 'argus-api-compatibility'
