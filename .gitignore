@@ -1,0 +1,44 @@
+## Visual Studio / .NET Core / C#
+*.user
+*.userosscache
+*.sln.docstates
+*.suo
+*.userprefs
+*.dbmdl
+*.jfm
+
+## Build results
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+## Test Results
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.trx
+
+## Rider / JetBrains
+.idea/
+*.sln.iml
+
+## VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+## OS files
+.DS_Store
+Thumbs.db
+
+## Packages
+*.nupkg
+*.snupkg
+project.lock.json
+.nuget/
+
+## Antigravity / temporary files
+*.tmp
+*.bak

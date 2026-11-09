@@ -1,0 +1,22 @@
+[
+  {
+    "changeId": "TWILIO-2024-001",
+    "provider": "twilio",
+    "productOrApi": "Messaging",
+    "category": "BehaviorChange",
+    "affectedSymbol": "MessageResource.Create",
+    "affectedField": "messagingServiceSid",
+    "affectedEndpoint": "https://api.twilio.com/2010-04-01/Accounts/{AccountSid}/Messages.json",
+    "affectedVersionRange": "< 6.0.0",
+    "severity": "Medium",
+    "summary": "Twilio legacy messaging endpoint requires alphanumeric sender ID registration or MessagingServiceSid in major regions.",
+    "oldBehavior": "Unregistered raw from phone numbers allowed without campaign registration.",
+    "newBehavior": "Unregistered messages receive 30008 / 30034 delivery filtering errors.",
+    "recommendedAction": "Specify MessagingServiceSid or register Brand & Campaign with A2P 10DLC.",
+    "sourceUrl": "https://help.twilio.com/articles/1260800720410",
+    "publishedAt": "2023-08-31",
+    "effectiveAt": "2023-08-31",
+    "verifiedAt": "2024-11-01",
+    "status": "Verified"
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "changeId": "OPENAI-2024-001",
+    "provider": "openai",
+    "productOrApi": "Chat",
+    "category": "BreakingChange",
+    "affectedSymbol": "OpenAIClient.GetChatCompletions",
+    "affectedField": null,
+    "affectedEndpoint": "https://api.openai.com/v1/chat/completions",
+    "affectedVersionRange": "< 2.0.0",
+    "severity": "Critical",
+    "summary": "OpenAI .NET SDK 2.0 completely replaced OpenAIClient monolithic methods with specialized clients (ChatClient, EmbeddingClient).",
+    "oldBehavior": "Client called openAiClient.GetChatClient().GetChatCompletionsAsync().",
+    "newBehavior": "Instantiate ChatClient directly or use openAiClient.GetChatClient(model).CompleteChatAsync().",
+    "recommendedAction": "Update code to instantiate ChatClient and invoke CompleteChatAsync.",
+    "sourceUrl": "https://github.com/openai/openai-dotnet/releases/tag/v2.0.0",
+    "publishedAt": "2024-09-27",
+    "effectiveAt": "2024-09-27",
+    "verifiedAt": "2024-11-01",
+    "status": "Verified"
+  }
+]

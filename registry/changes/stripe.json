@@ -1,0 +1,42 @@
+[
+  {
+    "changeId": "STRIPE-2024-001",
+    "provider": "stripe",
+    "productOrApi": "PaymentIntents",
+    "category": "Deprecation",
+    "affectedSymbol": "PaymentIntentService.CreateAsync",
+    "affectedField": "PaymentMethodTypes",
+    "affectedEndpoint": "/v1/payment_intents",
+    "affectedVersionRange": "< 44.0.0",
+    "severity": "High",
+    "summary": "PaymentMethodTypes manual array is deprecated in favor of automatic payment methods and new Stripe.net v44 contract requirements.",
+    "oldBehavior": "Manual list of payment method strings was passed directly in PaymentIntentCreateOptions.PaymentMethodTypes.",
+    "newBehavior": "Stripe API requires AutomaticPaymentMethods configuration or modern PaymentMethodConfiguration IDs.",
+    "recommendedAction": "Migrate PaymentIntentCreateOptions to AutomaticPaymentMethods = new PaymentIntentAutomaticPaymentMethodsOptions { Enabled = true }.",
+    "sourceUrl": "https://docs.stripe.com/upgrades#2024-04-10",
+    "publishedAt": "2024-04-10",
+    "effectiveAt": "2024-04-10",
+    "verifiedAt": "2024-11-01",
+    "status": "Verified"
+  },
+  {
+    "changeId": "STRIPE-2024-002",
+    "provider": "stripe",
+    "productOrApi": "Charges",
+    "category": "BreakingChange",
+    "affectedSymbol": "ChargeService.Create",
+    "affectedField": null,
+    "affectedEndpoint": "/v1/charges",
+    "affectedVersionRange": "< 44.0.0",
+    "severity": "Medium",
+    "summary": "Charges API direct card creation is discouraged and strictly restricted in favor of PaymentIntents for 3DS compliance.",
+    "oldBehavior": "Direct charges created via ChargeService.Create with card tokens.",
+    "newBehavior": "PaymentIntentService must be used to handle asynchronous authorization and Strong Customer Authentication (SCA).",
+    "recommendedAction": "Replace ChargeService.Create invocations with PaymentIntentService.Create.",
+    "sourceUrl": "https://docs.stripe.com/payments/payment-intents/migration/charges",
+    "publishedAt": "2024-01-15",
+    "effectiveAt": "2024-01-15",
+    "verifiedAt": "2024-11-01",
+    "status": "Verified"
+  }
+]

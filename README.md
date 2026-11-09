@@ -1,0 +1,151 @@
+# ContractGuard
+
+[![CI Build & Test](https://github.com/ContractGuard/contractguard/actions/workflows/ci.yml/badge.svg)](https://github.com/ContractGuard/contractguard/actions)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![.NET 8.0](https://img.shields.io/badge/.NET-8.0%20LTS-purple.svg)](https://dotnet.microsoft.com/)
+
+**Third-Party API Dependency Intelligence for .NET**
+
+> *"Know which third-party API changes affect your actual codebase before they break your integrations."*
+
+---
+
+## The Problem
+
+Modern software applications rely on external APIs and SDKs for mission-critical operations: payments, authentication, LLMs, messaging, and cloud services. 
+
+API providers continuously evolve:
+- Deprecating parameters and endpoints.
+- Introducing breaking protocol and SDK changes.
+- Changing authentication mechanisms and error structures.
+- Retiring legacy API versions.
+
+A conventional diff tool merely reports that a provider changed something upstream. Engineering teams are left spending hours manually reviewing changelogs, searching source files, and wondering: **"Does this change actually break our application?"**
+
+## The ContractGuard Solution
+
+ContractGuard acts as an **intelligence layer between upstream third-party API providers and the actual source code that depends on them**.
+
+Rather than saying *"Provider X deprecated a parameter"*, ContractGuard tells you:
+```text
+[STRONG EVIDENCE] [HIGH] STRIPE-2024-001 - PaymentMethodTypes manual array is deprecated
+Location:    PaymentService.cs:20
+Provider:    STRIPE (Package: Stripe.net)
+Finding:     PaymentMethodTypes is deprecated in favor of automatic payment methods.
+Evidence:    Installed dependency version '43.0.0' falls within affected range '< 44.0.0', 
+             and source code usage was directly located at PaymentService.cs:20.
+Action:      Migrate PaymentIntentCreateOptions to AutomaticPaymentMethods = new PaymentIntentAutomaticPaymentMethodsOptions { Enabled = true }.
+Source:      https://docs.stripe.com/upgrades#2024-04-10
+```
+
+---
+
+## Key Capabilities
+
+- **Deep Dependency Discovery**: Reads `.sln`, `.csproj`, `Directory.Packages.props` (Central Package Management), and `obj/project.assets.json`. Distinguishes direct from transitive dependencies and requested vs. resolved versions.
+- **Roslyn AST Source Intelligence**: Uses Microsoft Roslyn syntax trees and semantic symbol matching to detect genuine SDK invocations, object initializers, typed client registrations, and direct HTTP client endpoint configurations.
+- **Upstream Change Registry**: Curated, verified registry of provider breaking changes, version applicability ranges (SemVer), affected symbols, and migration paths.
+- **Impact Correlation Engine**: Correlates resolved dependency versions, source-level symbol usages, and upstream changes to assess risk confidence without guessing.
+- **5-Level Confidence Model**:
+  - `Level 0 - Dependency Detected`: Package installed; no direct source calls observed.
+  - `Level 1 - Provider Usage Detected`: Provider SDK types used; specific affected symbol not observed in static call paths.
+  - `Level 2 - Potentially Affected Usage`: Affected symbol or field used; dependency version unverified.
+  - `Level 3 - Strong Compatibility Evidence`: Verified resolved dependency version falls in affected range AND exact source location invokes affected functionality.
+  - `Level 4 - Reproduced Incompatibility`: Verified via controlled test harness.
+- **100% Local-First Privacy**: Never uploads source code, secrets, repository tokens, or environment variables. Zero telemetry by default. Runs completely offline.
+
+---
+
+## Supported Providers
+
+| Provider | Supported Packages | Analyzed Capabilities |
+|---|---|---|
+| **Stripe** | `Stripe.net` | PaymentIntents, Charges, Customers, Subscriptions, Webhooks, Direct HTTP |
+| **OpenAI** | `OpenAI`, `Azure.AI.OpenAI` | ChatClient, Completions, Assistants, Audio, Embeddings, Direct HTTP |
+| **Twilio** | `Twilio` | MessageResource, CallResource, Verify, Serverless, Direct HTTP |
+
+---
+
+## Quickstart
+
+### Prerequisites
+- [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) or higher.
+
+### Installation
+Clone and build the CLI locally:
+```powershell
+git clone https://github.com/ContractGuard/contractguard.git
+cd contractguard
+dotnet build
+```
+
+### Running a Scan
+Scan a solution or project directory:
+```powershell
+dotnet run --project src/ContractGuard.Cli -- scan ./samples/PaymentApplication
+```
+
+Output formatted JSON report:
+```powershell
+dotnet run --project src/ContractGuard.Cli -- scan ./samples/PaymentApplication --format json
+```
+
+Save report to a file and fail CI on risks:
+```powershell
+dotnet run --project src/ContractGuard.Cli -- scan . --output report.json --fail-on-risk
+```
+
+Validate registry JSON files:
+```powershell
+dotnet run --project src/ContractGuard.Cli -- registry validate registry/changes
+```
+
+---
+
+## Architecture
+
+```text
+                  CONTRACTGUARD CLI
+                          |
+                          v
+                  PROJECT DISCOVERY
+              (.sln, .csproj, directories)
+                          |
+                          v
+               NUGET DEPENDENCY SCANNER
+       (project.assets.json, CPM, direct/transitive)
+                          |
+                          v
+                ROSLYN SOURCE ANALYZER
+             (AST syntax trees, symbol usages)
+                          |
+                          v
+               UPSTREAM CHANGE REGISTRY
+         (Verified provider changes, SemVer ranges)
+                          |
+                          v
+                IMPACT CORRELATION ENGINE
+         (Version matching, 5-level confidence)
+                          |
+                          v
+                   REPORTING ENGINE
+              +-----------+-----------+
+              |                       |
+              v                       v
+       TERMINAL OUTPUT           JSON ARTIFACT
+```
+
+---
+
+## Running Automated Tests
+
+Run the full xUnit test suite (27 unit and end-to-end integration tests):
+```powershell
+dotnet test
+```
+
+---
+
+## License
+
+ContractGuard is released under the [MIT License](LICENSE).
