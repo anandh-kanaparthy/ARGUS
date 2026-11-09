@@ -1,8 +1,9 @@
-# ContractGuard
+# ARGUS
 
-[![CI Build & Test](https://github.com/ContractGuard/contractguard/actions/workflows/ci.yml/badge.svg)](https://github.com/ContractGuard/contractguard/actions)
+[![CI Build & Test](https://github.com/argus-dev/argus/actions/workflows/ci.yml/badge.svg)](https://github.com/argus-dev/argus/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![.NET 8.0](https://img.shields.io/badge/.NET-8.0%20LTS-purple.svg)](https://dotnet.microsoft.com/)
+[![NuGet Tool](https://img.shields.io/badge/dotnet%20tool-Argus.Cli-blue)](https://www.nuget.org/packages/Argus.Cli)
 
 **Third-Party API Dependency Intelligence for .NET**
 
@@ -22,16 +23,16 @@ API providers continuously evolve:
 
 A conventional diff tool merely reports that a provider changed something upstream. Engineering teams are left spending hours manually reviewing changelogs, searching source files, and wondering: **"Does this change actually break our application?"**
 
-## The ContractGuard Solution
+## The ARGUS Solution
 
-ContractGuard acts as an **intelligence layer between upstream third-party API providers and the actual source code that depends on them**.
+ARGUS acts as an **intelligence layer between upstream third-party API providers and the actual source code that depends on them**.
 
-Rather than saying *"Provider X deprecated a parameter"*, ContractGuard tells you:
+Rather than saying *"Provider X deprecated a parameter"*, ARGUS tells you:
 ```text
-[STRONG EVIDENCE] [HIGH] STRIPE-2024-001 - PaymentMethodTypes manual array is deprecated
+[STRONG EVIDENCE] [HIGH] STRIPE-2024-001 - STRIPE: PaymentMethodTypes manual array is deprecated in favor of automatic payment methods and new Stripe.net v44 contract requirements.
 Location:    PaymentService.cs:20
 Provider:    STRIPE (Package: Stripe.net)
-Finding:     PaymentMethodTypes is deprecated in favor of automatic payment methods.
+Finding:     PaymentMethodTypes manual array is deprecated in favor of automatic payment methods and new Stripe.net v44 contract requirements.
 Evidence:    Installed dependency version '43.0.0' falls within affected range '< 44.0.0', 
              and source code usage was directly located at PaymentService.cs:20.
 Action:      Migrate PaymentIntentCreateOptions to AutomaticPaymentMethods = new PaymentIntentAutomaticPaymentMethodsOptions { Enabled = true }.
@@ -71,33 +72,38 @@ Source:      https://docs.stripe.com/upgrades#2024-04-10
 ### Prerequisites
 - [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) or higher.
 
-### Installation
-Clone and build the CLI locally:
+### Installation as a Global Tool
 ```powershell
-git clone https://github.com/ContractGuard/contractguard.git
-cd contractguard
-dotnet build
+dotnet tool install -g Argus.Cli
 ```
 
 ### Running a Scan
 Scan a solution or project directory:
 ```powershell
-dotnet run --project src/ContractGuard.Cli -- scan ./samples/PaymentApplication
+argus scan ./samples/PaymentApplication
 ```
 
 Output formatted JSON report:
 ```powershell
-dotnet run --project src/ContractGuard.Cli -- scan ./samples/PaymentApplication --format json
+argus scan ./samples/PaymentApplication --format json
 ```
 
 Save report to a file and fail CI on risks:
 ```powershell
-dotnet run --project src/ContractGuard.Cli -- scan . --output report.json --fail-on-risk
+argus scan . --output report.json --fail-on-risk
 ```
 
 Validate registry JSON files:
 ```powershell
-dotnet run --project src/ContractGuard.Cli -- registry validate registry/changes
+argus registry validate ./registry
+```
+
+### Building From Source
+```powershell
+git clone https://github.com/argus-dev/argus.git
+cd argus
+dotnet build
+dotnet test
 ```
 
 ---
@@ -105,34 +111,34 @@ dotnet run --project src/ContractGuard.Cli -- registry validate registry/changes
 ## Architecture
 
 ```text
-                  CONTRACTGUARD CLI
-                          |
-                          v
-                  PROJECT DISCOVERY
-              (.sln, .csproj, directories)
-                          |
-                          v
-               NUGET DEPENDENCY SCANNER
-       (project.assets.json, CPM, direct/transitive)
-                          |
-                          v
-                ROSLYN SOURCE ANALYZER
-             (AST syntax trees, symbol usages)
-                          |
-                          v
-               UPSTREAM CHANGE REGISTRY
-         (Verified provider changes, SemVer ranges)
-                          |
-                          v
-                IMPACT CORRELATION ENGINE
-         (Version matching, 5-level confidence)
-                          |
-                          v
-                   REPORTING ENGINE
-              +-----------+-----------+
-              |                       |
-              v                       v
-       TERMINAL OUTPUT           JSON ARTIFACT
+                     ARGUS CLI
+                         |
+                         v
+                 PROJECT DISCOVERY
+             (.sln, .csproj, directories)
+                         |
+                         v
+              NUGET DEPENDENCY SCANNER
+      (project.assets.json, CPM, direct/transitive)
+                         |
+                         v
+               ROSLYN SOURCE ANALYZER
+            (AST syntax trees, symbol usages)
+                         |
+                         v
+              UPSTREAM CHANGE REGISTRY
+        (Verified provider changes, SemVer ranges)
+                         |
+                         v
+               IMPACT CORRELATION ENGINE
+        (Version matching, 5-level confidence)
+                         |
+                         v
+                  REPORTING ENGINE
+             +-----------+-----------+
+             |                       |
+             v                       v
+      TERMINAL OUTPUT           JSON ARTIFACT
 ```
 
 ---
@@ -148,4 +154,4 @@ dotnet test
 
 ## License
 
-ContractGuard is released under the [MIT License](LICENSE).
+ARGUS is released under the [MIT License](LICENSE).

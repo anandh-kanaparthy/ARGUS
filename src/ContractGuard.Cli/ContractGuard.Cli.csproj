@@ -1,14 +1,24 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
-  <ItemGroup>
-    <ProjectReference Include="..\ContractGuard.Engine\ContractGuard.Engine.csproj" />
-  </ItemGroup>
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+
+    <!-- Global .NET Tool Packaging -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>argus</ToolCommandName>
+    <PackageId>Argus.Cli</PackageId>
+    <Title>ARGUS CLI</Title>
+    <Description>ARGUS — Third-Party API Dependency Intelligence for .NET. Continuously detects upstream API breaking changes and correlates them to your actual source code usage using Roslyn.</Description>
+    <PackageOutputPath>../../artifacts/packages</PackageOutputPath>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ContractGuard.Engine\ContractGuard.Engine.csproj" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
 </Project>

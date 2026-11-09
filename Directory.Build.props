@@ -7,5 +7,15 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);CA1305;CA1822</NoWarn>
+
+    <!-- ARGUS Package Metadata -->
+    <Product>ARGUS</Product>
+    <Authors>ARGUS Contributors</Authors>
+    <Company>ARGUS</Company>
+    <Version>1.0.0</Version>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/argus-dev/argus</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/argus-dev/argus</PackageProjectUrl>
+    <PackageTags>api;dependencies;breaking-changes;roslyn;compatibility;intelligence;argus</PackageTags>
   </PropertyGroup>
 </Project>

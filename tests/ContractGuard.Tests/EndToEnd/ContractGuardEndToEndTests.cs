@@ -41,7 +41,7 @@ public class ContractGuardEndToEndTests
 
         // Verify Terminal report formatting
         var terminalText = _engine.FormatTerminalReport(report);
-        Assert.Contains("CONTRACTGUARD SCAN", terminalText);
+        Assert.Contains("ARGUS SCAN", terminalText);
         Assert.Contains("PaymentApplication", terminalText);
         Assert.Contains("Stripe.net", terminalText);
         Assert.Contains("STRONG EVIDENCE", terminalText);

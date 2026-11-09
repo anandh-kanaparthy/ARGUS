@@ -1,6 +1,6 @@
-# Contributing to ContractGuard
+# Contributing to ARGUS
 
-Thank you for your interest in contributing to ContractGuard!
+Thank you for your interest in contributing to ARGUS!
 
 ## Code of Conduct
 
@@ -21,7 +21,7 @@ To add a verified upstream API breaking change or deprecation:
    - `status`: Must be `Verified` with official source citations.
 3. Validate your changes using:
    ```powershell
-   dotnet run --project src/ContractGuard.Cli -- registry validate registry/changes
+   argus registry validate registry/changes
    ```
 
 ### 2. Development Setup

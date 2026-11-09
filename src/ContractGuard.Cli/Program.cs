@@ -18,7 +18,7 @@ public static class Program
 
         if (args[0] is "-v" or "--version" or "version")
         {
-            Console.WriteLine($"ContractGuard version {version}");
+            Console.WriteLine($"ARGUS version {version}");
             return 0;
         }
 
@@ -39,7 +39,7 @@ public static class Program
                     return RunRegistryValidate(args[2..]);
                 }
                 Console.ForegroundColor = ConsoleColor.Red;
-                Console.Error.WriteLine("Error: Unknown registry subcommand. Expected: 'contractguard registry validate [path]'");
+                Console.Error.WriteLine("Error: Unknown registry subcommand. Expected: 'argus registry validate [path]'");
                 Console.ResetColor();
                 return 2;
 
@@ -51,7 +51,7 @@ public static class Program
                 }
 
                 Console.ForegroundColor = ConsoleColor.Red;
-                Console.Error.WriteLine($"Error: Unknown command '{args[0]}'. Use 'contractguard --help' for usage.");
+                Console.Error.WriteLine($"Error: Unknown command '{args[0]}'. Use 'argus --help' for usage.");
                 Console.ResetColor();
                 return 2;
         }
@@ -61,12 +61,12 @@ public static class Program
     {
         Console.WriteLine($"""
         ================================================================================
-          CONTRACTGUARD v{version}
+          ARGUS v{version}
           Third-Party API Dependency Intelligence for .NET
         ================================================================================
 
         USAGE:
-          contractguard [command] [options]
+          argus [command] [options]
 
         COMMANDS:
           scan <path>              Scan a solution, project, or directory for API dependency risks
@@ -83,10 +83,10 @@ public static class Program
           --fail-on-risk           Exit with code 1 if matching compatibility risks are found
 
         EXAMPLES:
-          contractguard scan .
-          contractguard scan ./src/PaymentService.csproj --format json
-          contractguard scan . --output report.json --fail-on-risk
-          contractguard registry validate ./registry
+          argus scan .
+          argus scan ./src/PaymentService.csproj --format json
+          argus scan . --output report.json --fail-on-risk
+          argus registry validate ./registry
 
         """);
     }

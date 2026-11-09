@@ -2,18 +2,18 @@
 
 ## Local-First Privacy Commitment
 
-ContractGuard is engineered from the ground up to respect developer privacy and corporate intellectual property:
+ARGUS is engineered from the ground up to respect developer privacy and corporate intellectual property:
 
-1. **Zero Source Code Upload**: ContractGuard analyzes your code locally using the in-process Microsoft Roslyn compiler. Your source files, architecture, and code comments never leave your machine or CI runner.
-2. **Zero Secret Leakage**: ContractGuard does not read, log, or transmit secrets, API keys, `.env` files, connection strings, or authorization headers.
-3. **No Unsolicited Telemetry**: ContractGuard contains zero tracking scripts, analytic beacons, or remote telemetry by default.
-4. **Safe Filesystem Traversal**: ContractGuard ignores `.git`, `bin`, `obj`, `node_modules`, and does not follow symlinks outside the specified root scan target.
+1. **Zero Source Code Upload**: ARGUS analyzes your code locally using the in-process Microsoft Roslyn compiler. Your source files, architecture, and code comments never leave your machine or CI runner.
+2. **Zero Secret Leakage**: ARGUS does not read, log, or transmit secrets, API keys, `.env` files, connection strings, or authorization headers.
+3. **No Unsolicited Telemetry**: ARGUS contains zero tracking scripts, analytic beacons, or remote telemetry by default.
+4. **Safe Filesystem Traversal**: ARGUS ignores `.git`, `bin`, `obj`, `node_modules`, and does not follow symlinks outside the specified root scan target.
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability within ContractGuard, please do not file a public issue. Instead, report it privately to:
+If you discover a security vulnerability within ARGUS, please do not file a public issue. Instead, report it privately to:
 
-**security@contractguard.dev** (or open a GitHub Private Security Advisory)
+**security@argus-dev.com** (or open a GitHub Private Security Advisory)
 
 Please include:
 - A description of the issue and potential impact.

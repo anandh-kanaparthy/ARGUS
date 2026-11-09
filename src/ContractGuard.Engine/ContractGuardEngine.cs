@@ -96,7 +96,7 @@ public class ContractGuardEngine
 
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
         var metadata = new ScannerMetadata(
-            ScannerName: "ContractGuard",
+            ScannerName: "ARGUS",
             ScannerVersion: version,
             ScanTimestampUtc: DateTimeOffset.UtcNow,
             ScanDurationMs: stopwatch.ElapsedMilliseconds,

@@ -10,7 +10,7 @@ public static class TerminalReportFormatter
         var sb = new StringBuilder();
 
         sb.AppendLine("================================================================================");
-        sb.AppendLine("                             CONTRACTGUARD SCAN                                 ");
+        sb.AppendLine("                                   ARGUS SCAN                                   ");
         sb.AppendLine("================================================================================");
         sb.AppendLine($"Target:     {report.Metadata.TargetPath}");
         sb.AppendLine($"Scan Time:  {report.Metadata.ScanTimestampUtc:yyyy-MM-dd HH:mm:ss} UTC");
