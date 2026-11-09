@@ -15,6 +15,7 @@ public interface IChangeRegistry
 {
     IReadOnlyList<UpstreamChange> GetChangesForProvider(string provider);
     IReadOnlyList<UpstreamChange> GetAllChanges();
+    UpstreamChange? GetChangeById(string changeId);
     RegistryValidationResult ValidateRegistry(string? directoryPath = null);
 }
 
@@ -33,6 +34,11 @@ public class ChangeRegistry : IChangeRegistry
     }
 
     public IReadOnlyList<UpstreamChange> GetAllChanges() => _changes.AsReadOnly();
+
+    public UpstreamChange? GetChangeById(string changeId)
+    {
+        return _changes.FirstOrDefault(c => c.ChangeId.Equals(changeId, StringComparison.OrdinalIgnoreCase));
+    }
 
     public RegistryValidationResult ValidateRegistry(string? directoryPath = null)
     {

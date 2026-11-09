@@ -48,7 +48,7 @@ public static class VersionRangeMatcher
         return false;
     }
 
-    private static string NormalizeRange(string range)
+    public static string NormalizeRange(string range)
     {
         range = range.Trim();
 

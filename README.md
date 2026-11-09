@@ -102,6 +102,32 @@ Validate registry JSON files:
 argus registry validate ./registry
 ```
 
+### Provider Intelligence Pipeline
+List authoritative sources and feeds:
+```powershell
+argus registry sources
+```
+
+Simulate upstream feed synchronization:
+```powershell
+argus registry sync --dry-run
+```
+
+Check registry status and candidate review queue:
+```powershell
+argus registry status
+```
+
+Inspect provenance and SHA256 hashes of a record:
+```powershell
+argus registry inspect STRIPE-2024-001
+```
+
+Promote a verified candidate to production intelligence:
+```powershell
+argus registry verify <changeId> "Verified against official documentation"
+```
+
 ### Building From Source
 ```powershell
 git clone https://github.com/argus-dev/argus.git
@@ -149,7 +175,7 @@ dotnet test
 
 ## Running Automated Tests
 
-Run the full xUnit test suite (44 unit and end-to-end integration tests):
+Run the full xUnit test suite (73 unit and end-to-end integration tests):
 ```powershell
 dotnet test
 ```

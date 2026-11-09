@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-11-09
+
+### Added
+- **Autonomous Provider Intelligence Engine**: Ingestion pipeline for continuous discovery, evidence capture, normalization, and verification of upstream API deprecations and breaking changes.
+- **Provider Source Adapters**: 5 modular source adapters for Stripe (`StripeSourceAdapter`), OpenAI (`OpenAiSourceAdapter`), Twilio (`TwilioSourceAdapter`), AWS (`AwsSourceAdapter`), and Azure (`AzureSourceAdapter`).
+- **Semantic Classification Engine**: `ChangeClassifier` for structured classification of 12 change categories and automatic extraction of SemVer ranges and symbols.
+- **Evidence Verification & Whitelisting**: `ChangeValidator` enforcing authoritative domain checks, valid NuGet SemVer ranges, and symbol resolution.
+- **Idempotency & Content Hashing**: SHA256 tracking and state caching in `registry/sources.json` to eliminate redundant network traffic and duplicate candidate creation.
+- **Candidate Management & Human-in-the-Loop Review**: `CandidateManager` supporting candidate inspection, rejection, and atomic promotion from `registry/candidates/` to production intelligence `registry/changes/`.
+- **CLI Intelligence Commands**: Added `argus registry sources`, `argus registry sync [--dry-run]`, `argus registry status`, `argus registry inspect <id>`, and `argus registry verify <id>`.
+- **Expanded Test Suite**: Added 29 new tests across classification, validation, offline fixture sync, and end-to-end impact correlation, reaching 73 total passing tests in <1 second.
+
 ## [1.1.0] - 2026-11-09
 
 ### Added

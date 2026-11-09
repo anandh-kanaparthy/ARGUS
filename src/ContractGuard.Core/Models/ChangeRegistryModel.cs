@@ -10,7 +10,13 @@ public enum ChangeCategory
     FieldRemoval,
     BehaviorChange,
     AuthenticationChange,
-    EndpointRetired
+    EndpointRetired,
+    SdkVersionMigration,
+    RequestParameterChanged,
+    ResponseSchemaChanged,
+    SecurityRelatedChange,
+    ServiceRetirement,
+    Informational
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -25,9 +31,22 @@ public enum ChangeSeverity
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ChangeVerificationStatus
 {
+    Discovered,
+    Candidate,
     Verified,
     Unverified,
+    Rejected,
     FixtureOnly
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum AnnouncementStatus
+{
+    Announced,
+    InEffect,
+    Retired,
+    Preview,
+    Unknown
 }
 
 public record UpstreamChange(
@@ -48,5 +67,18 @@ public record UpstreamChange(
     string? PublishedAt,
     string? EffectiveAt,
     string? VerifiedAt,
-    ChangeVerificationStatus Status
+    ChangeVerificationStatus Status,
+    // Milestone M4 Provider Intelligence Extensions (Fully backward-compatible)
+    string? PackageId = null,
+    string? SourceDocumentTitle = null,
+    string? SourceContentHash = null,
+    AnnouncementStatus AnnouncementStatus = AnnouncementStatus.Unknown,
+    string? UnaffectedVersionRange = null,
+    string? VersionRangeEvidence = null,
+    IReadOnlyList<string>? AffectedSymbols = null,
+    IReadOnlyList<string>? AffectedEndpoints = null,
+    string? MigrationDocUrl = null,
+    string? LastCheckedAt = null,
+    string? LastUpdatedAt = null,
+    string? VerificationNotes = null
 );

@@ -3,6 +3,7 @@ using System.Reflection;
 using ContractGuard.Core.Models;
 using ContractGuard.DependencyScanner;
 using ContractGuard.Engine.Impact;
+using ContractGuard.Engine.Intelligence;
 using ContractGuard.Engine.Registry;
 using ContractGuard.Engine.Reporting;
 using ContractGuard.ProjectDiscovery;
@@ -17,19 +18,53 @@ public class ContractGuardEngine
     private readonly ISourceAnalyzer _sourceAnalyzer;
     private readonly IChangeRegistry _changeRegistry;
     private readonly IImpactCorrelationEngine _impactEngine;
+    private readonly IAutonomousIntelligenceEngine _intelligenceEngine;
+    private readonly ICandidateManager _candidateManager;
 
     public ContractGuardEngine(
         IProjectDiscoveryService? projectDiscovery = null,
         IDependencyScanner? dependencyScanner = null,
         ISourceAnalyzer? sourceAnalyzer = null,
         IChangeRegistry? changeRegistry = null,
-        IImpactCorrelationEngine? impactEngine = null)
+        IImpactCorrelationEngine? impactEngine = null,
+        IAutonomousIntelligenceEngine? intelligenceEngine = null,
+        ICandidateManager? candidateManager = null)
     {
         _projectDiscovery = projectDiscovery ?? new ProjectDiscoveryService();
         _dependencyScanner = dependencyScanner ?? new NuGetDependencyScanner();
         _sourceAnalyzer = sourceAnalyzer ?? new RoslynSourceAnalyzer();
         _changeRegistry = changeRegistry ?? new ChangeRegistry();
         _impactEngine = impactEngine ?? new ImpactCorrelationEngine();
+        _intelligenceEngine = intelligenceEngine ?? new AutonomousIntelligenceEngine();
+        _candidateManager = candidateManager ?? new CandidateManager();
+    }
+
+    public IAutonomousIntelligenceEngine IntelligenceEngine => _intelligenceEngine;
+    public ICandidateManager CandidateManager => _candidateManager;
+
+    public Task<IntelligenceSyncReport> SyncRegistryAsync(IntelligenceSyncOptions options, CancellationToken cancellationToken = default)
+    {
+        return _intelligenceEngine.SyncAsync(options, cancellationToken);
+    }
+
+    public IReadOnlyList<ProviderSourceDefinition> GetRegistrySources(string? providerFilter = null)
+    {
+        return _intelligenceEngine.GetAllSources(providerFilter);
+    }
+
+    public SourceTrackingState GetSourceTrackingState()
+    {
+        return _intelligenceEngine.GetSourceTrackingState();
+    }
+
+    public UpstreamChange? InspectChange(string changeId)
+    {
+        return _changeRegistry.GetChangeById(changeId) ?? _candidateManager.InspectCandidate(changeId);
+    }
+
+    public bool VerifyCandidate(string changeId, string? notes = null)
+    {
+        return _candidateManager.VerifyCandidate(changeId, notes);
     }
 
     public async Task<CompatibilityReport> ExecuteScanAsync(string targetPath, CancellationToken cancellationToken = default)
