@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-01
+
+### Fixed
+- **Impact Correlation Precision**: Prevented bare `ObjectCreation` symbol evidence (e.g. `PaymentIntentService` without invoking affected methods) from matching `Type.Method` changes as `Level3StrongCompatibilityEvidence` in `ImpactCorrelationEngine`.
+- **Registry Verification & Loading**: Updated `ChangeRegistry` to merge verified local `registry/changes/*.json` entries while strictly excluding unverified records, and added SemVer range + `Verified` status checks to `ValidateRegistry`.
+- **Dependency Scanner Consistency**: Removed unimplemented `SendGrid` placeholder mapping in `NuGetDependencyScanner` so provider resolution matches verified analyzers and registry adapters.
+- **CI & Repository Metadata**: Updated `.github/workflows/ci.yml` and `.github/workflows/argus-scan.yml` to trigger on the `master` branch, and corrected repository URLs, SARIF `informationUri`, `SECURITY.md`, and `README.md` to reference `anandh-kanaparthy/ARGUS` accurately.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added

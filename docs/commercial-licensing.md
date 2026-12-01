@@ -1,6 +1,8 @@
 # ARGUS Commercial Licensing & Entitlement Architecture
 
-ARGUS is a proprietary, commercially governed developer-infrastructure platform with **100% local-first privacy**. Customer source code, dependencies, and scan telemetry never leave the developer workstation or CI runner. Commercial governance, plan entitlements, and monthly usage quotas operate offline via cryptographically signed license tokens.
+ARGUS includes an **offline-capable licensing and entitlement foundation** with **100% local-first privacy**. Source code, dependencies, and scan telemetry never leave the developer workstation or CI runner.
+
+> **Scope Note**: This repository implements the cryptographic token format, `EntitlementGate`, and `UsageMeter` CLI infrastructure as an offline architecture foundation. There is no external payment portal, SaaS subscription backend, or automated CLI enforcement blocking Community users from scanning or exporting reports in the open-source CLI.
 
 ---
 
@@ -23,7 +25,7 @@ Licenses are distributed as Base64-encoded JSON payloads (`LicenseToken`) signed
 
 - **Token Storage**: `~/.argus/license.token` (falls back to `.argus/license.token` in the current directory if user profile is unavailable).
 - **Signed Payload Fields**: `LicenseId`, `CustomerEmail`, `OrganizationName`, `Plan`, `ExpiresAtUtc` (Unix seconds), `MaxMonthlyScans`, and sorted `AllowedFeatures`.
-- **Founder Key Override**: Defaults to the built-in signing verification key, overridable via the `ARGUS_FOUNDER_KEY` environment variable for custom/private issuance environments.
+- **Founder Key Override**: Defaults to a built-in development verification key (`DefaultFounderKey`) for local testing/demonstration, overridable via the `ARGUS_FOUNDER_KEY` environment variable. Production token issuance must set `ARGUS_FOUNDER_KEY` (or migrate to asymmetric Ed25519/RSA verification) rather than relying on the built-in development key.
 - **Tamper & Expiration Handling**:
   - Modified tokens fail signature validation with `LicenseStatus.Tampered` and fall back to `PlanTier.Community` capabilities.
   - Expired tokens enter a **7-day grace period** (`LicenseStatus.GracePeriod`), preserving entitlements with renewal warnings before reverting to `LicenseStatus.Expired` (`PlanTier.Community`).
@@ -32,7 +34,7 @@ Licenses are distributed as Base64-encoded JSON payloads (`LicenseToken`) signed
 
 ## 3. Entitlement Gate & Usage Metering
 
-- **Entitlement Enforcement (`EntitlementGate`)**: Central authorization boundary (`IsAllowed`, `Require`, `GetUpgradeAdvice`). Checks active `LicenseValidationResult`, gracefully allows `BasicScan` for Community, preserves entitlements during `GracePeriod`, and throws `EntitlementException` with upgrade instructions (`https://argus.dev/pricing`) when an unauthorized feature is required.
+- **Entitlement Enforcement (`EntitlementGate`)**: Central authorization boundary (`IsAllowed`, `Require`, `GetUpgradeAdvice`). Checks active `LicenseValidationResult`, gracefully allows `BasicScan` for Community, preserves entitlements during `GracePeriod`, and throws `EntitlementException` with documentation references when an unauthorized feature is required.
 - **Monthly Quota Metering (`UsageMeter`)**: Thread-safe (`SemaphoreSlim`) monthly scan counter persisted locally to `~/.argus/usage.json`. Tracks `PeriodYearMonth` (`yyyy-MM`), `ScansCount`, and `LastScanUtc`, automatically resets on calendar month rollover, and treats `PlanTier.Enterprise` or `MaxMonthlyScans <= 0` as unlimited.
 
 ---

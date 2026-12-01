@@ -11,9 +11,9 @@ ARGUS is engineered from the ground up to respect developer privacy and corporat
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability within ARGUS, please do not file a public issue. Instead, report it privately to:
+If you discover a security vulnerability within ARGUS, please do not file a public issue. Instead, report it privately via **GitHub Private Security Advisories** on the repository:
 
-**security@argus-dev.com** (or open a GitHub Private Security Advisory)
+`https://github.com/anandh-kanaparthy/ARGUS/security/advisories`
 
 Please include:
 - A description of the issue and potential impact.

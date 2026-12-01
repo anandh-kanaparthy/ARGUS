@@ -12,7 +12,7 @@ Add the following step to your `.github/workflows/ci.yml`:
 
 ```yaml
 - name: Run ARGUS API Compatibility Scan
-  uses: argus-dev/argus-action@v1
+  uses: anandh-kanaparthy/ARGUS@master
   with:
     target-path: '.'
     sarif-file: 'argus-results.sarif'
@@ -54,7 +54,7 @@ ARGUS outputs full OASIS SARIF v2.1.0 logs. You can upload them directly to GitH
 
 ```yaml
 - name: Run ARGUS
-  uses: argus-dev/argus-action@v1
+  uses: anandh-kanaparthy/ARGUS@master
   with:
     sarif-file: 'argus-results.sarif'
 
