@@ -458,6 +458,109 @@ public class RoslynSourceAnalyzer : ISourceAnalyzer
             }
         }
 
+        // 4b. Implicit object creation expressions (e.g. PaymentIntentService s = new(), options = new() { ... })
+        foreach (var implicitCreation in root.DescendantNodes().OfType<ImplicitObjectCreationExpressionSyntax>())
+        {
+            string? typeName = null;
+            if (implicitCreation.Parent is VariableDeclaratorSyntax varDecl && varDecl.Parent is VariableDeclarationSyntax vds)
+            {
+                typeName = vds.Type.ToString();
+            }
+            else if (implicitCreation.Parent is AssignmentExpressionSyntax assignExpr)
+            {
+                var receiver = ExtractReceiverName(assignExpr.Left);
+                variableTypes.TryGetValue(receiver, out typeName);
+            }
+            else if (implicitCreation.Parent is EqualsValueClauseSyntax eq && eq.Parent is PropertyDeclarationSyntax pds)
+            {
+                typeName = pds.Type.ToString();
+            }
+
+            if (typeName != null && KnownTypes.TryGetValue(typeName, out var provMapping))
+            {
+                var span = implicitCreation.GetLocation().GetLineSpan();
+                evidenceList.Add(new SdkUsageEvidence(
+                    Provider: provMapping.Provider,
+                    PackageId: provMapping.PackageId,
+                    MatchedSymbol: typeName,
+                    Namespace: null,
+                    TypeName: typeName,
+                    MemberName: ".ctor",
+                    EvidenceKind: EvidenceKind.ObjectCreation,
+                    Location: new SourceLocation(relativeFilePath, span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1, span.EndLinePosition.Line + 1, span.EndLinePosition.Character + 1),
+                    CodeSnippet: TruncateSnippet(implicitCreation.ToString()),
+                    Detail: $"Instantiated SDK type '{typeName}' via target-typed new"
+                ));
+
+                if (implicitCreation.Initializer != null)
+                {
+                    foreach (var expr in implicitCreation.Initializer.Expressions)
+                    {
+                        if (expr is AssignmentExpressionSyntax assign)
+                        {
+                            var memberName = assign.Left.ToString();
+                            var assignSpan = assign.GetLocation().GetLineSpan();
+                            evidenceList.Add(new SdkUsageEvidence(
+                                Provider: provMapping.Provider,
+                                PackageId: provMapping.PackageId,
+                                MatchedSymbol: $"{typeName}.{memberName}",
+                                Namespace: null,
+                                TypeName: typeName,
+                                MemberName: memberName,
+                                EvidenceKind: EvidenceKind.MemberAccess,
+                                Location: new SourceLocation(relativeFilePath, assignSpan.StartLinePosition.Line + 1, assignSpan.StartLinePosition.Character + 1, assignSpan.EndLinePosition.Line + 1, assignSpan.EndLinePosition.Character + 1),
+                                CodeSnippet: TruncateSnippet(assign.ToString()),
+                                Detail: $"Configured SDK property '{typeName}.{memberName}'"
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4c. Standalone property assignments (e.g. config.ForcePathStyle = true, options.PaymentMethodTypes = list)
+        foreach (var assign in root.DescendantNodes().OfType<AssignmentExpressionSyntax>())
+        {
+            if (assign.Parent is InitializerExpressionSyntax)
+            {
+                // Already captured in object creation initializer
+                continue;
+            }
+
+            if (assign.Left is MemberAccessExpressionSyntax memberAccess)
+            {
+                var receiver = ExtractReceiverName(memberAccess.Expression);
+                var memberName = memberAccess.Name.Identifier.Text;
+
+                string? resolvedType = null;
+                if (KnownTypes.ContainsKey(receiver))
+                {
+                    resolvedType = receiver;
+                }
+                else if (variableTypes.TryGetValue(receiver, out var varType))
+                {
+                    resolvedType = varType;
+                }
+
+                if (resolvedType != null && KnownTypes.TryGetValue(resolvedType, out var provMapping))
+                {
+                    var assignSpan = assign.GetLocation().GetLineSpan();
+                    evidenceList.Add(new SdkUsageEvidence(
+                        Provider: provMapping.Provider,
+                        PackageId: provMapping.PackageId,
+                        MatchedSymbol: $"{resolvedType}.{memberName}",
+                        Namespace: null,
+                        TypeName: resolvedType,
+                        MemberName: memberName,
+                        EvidenceKind: EvidenceKind.MemberAccess,
+                        Location: new SourceLocation(relativeFilePath, assignSpan.StartLinePosition.Line + 1, assignSpan.StartLinePosition.Character + 1, assignSpan.EndLinePosition.Line + 1, assignSpan.EndLinePosition.Character + 1),
+                        CodeSnippet: TruncateSnippet(assign.ToString()),
+                        Detail: $"Assigned SDK property '{resolvedType}.{memberName}'"
+                    ));
+                }
+            }
+        }
+
         // 5. Invocation expressions (e.g. _intentService.CreateAsync(options), _s3Client.PutObjectAsync(req))
         foreach (var invocation in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
         {

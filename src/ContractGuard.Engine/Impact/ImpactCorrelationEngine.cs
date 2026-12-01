@@ -47,13 +47,18 @@ public class ImpactCorrelationEngine : IImpactCorrelationEngine
                     bool isVersionApplicable = false;
                     bool isVersionCertain = dep.ResolvedVersion != null;
 
-                    if (!string.IsNullOrEmpty(effectiveVersion))
+                    if (dep.ResolvedVersion != null)
                     {
-                        isVersionApplicable = VersionRangeMatcher.IsVersionAffected(effectiveVersion, change.AffectedVersionRange);
+                        isVersionApplicable = VersionRangeMatcher.IsVersionAffected(dep.ResolvedVersion, change.AffectedVersionRange);
+                    }
+                    else if (!string.IsNullOrEmpty(dep.RequestedVersion) && NuGet.Versioning.NuGetVersion.TryParse(dep.RequestedVersion, out _))
+                    {
+                        isVersionApplicable = VersionRangeMatcher.IsVersionAffected(dep.RequestedVersion, change.AffectedVersionRange);
+                        isVersionCertain = false;
                     }
                     else
                     {
-                        // Without any version info, we cannot assert strong compatibility risk
+                        // Without concrete version info (unresolved / floating version), we cannot rule out impact
                         isVersionApplicable = true;
                         isVersionCertain = false;
                     }

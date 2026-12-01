@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-01
+
+### Added
+- **Commercial Licensing Foundation**: Added `LicensingModel.cs` (`PlanTier`, `FeatureEntitlement`, `LicenseToken`, `LicenseValidationResult`, `UsageReport`, `EntitlementException`) and `LicenseService` for offline Base64/HMAC-SHA256 license token generation, constant-time cryptographic verification, and 7-day expiration grace periods.
+- **Entitlement Gate & Usage Metering**: Added `EntitlementGate` for feature-tier authorization with actionable upgrade guidance, and `UsageMeter` (`IDisposable`) for thread-safe monthly scan quota persistence (`~/.argus/usage.json`) with automatic monthly rollover.
+- **Commercial CLI Commands**: Added `argus account status`, `argus account login <token>`, `argus account logout`, `argus usage`, and `argus plan`, plus non-fatal scan usage tracking in `argus scan`.
+- **Roslyn Analyzer Enhancements**: Added detection for target-typed implicit object creation (`new()`) and standalone property assignments (`config.ForcePathStyle = true`) in `RoslynSourceAnalyzer`.
+- **Real-World Intelligence Accuracy Benchmark**: Added `IntelligenceAccuracyBenchmarkTests` (8 scenarios) validating Precision = 1.0, Recall = 1.0, Specificity = 1.0, and F1 = 1.0 across Stripe, AWS S3, Azure Storage, and standard-library baselines.
+- **Commercial Licensing Test Suite**: Added 31 automated tests (`LicenseServiceTests`: 12, `EntitlementGateTests`: 12, `UsageMeterTests`: 7), expanding the suite from 73 to 112 passing tests.
+- **Documentation**: Added `docs/commercial-licensing.md` and updated `README.md` with commercial tier and CLI details.
+
+### Fixed
+- **Unresolved Version Correlation**: Updated `ImpactCorrelationEngine` so floating/unparsed `RequestedVersion` values (e.g., `*`) with `ResolvedVersion == null` evaluate as version-applicable with uncertainty (`Level2PotentiallyAffectedUsage`) rather than being silently skipped.
+
 ## [1.2.0] - 2026-11-09
 
 ### Added

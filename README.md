@@ -138,6 +138,28 @@ dotnet test
 
 ---
 
+## Commercial Plans & Licensing
+
+ARGUS combines **100% local-first execution** with a cryptographically signed, offline-capable commercial licensing engine (`docs/commercial-licensing.md`):
+
+- **Community (Free)**: Basic dependency discovery, terminal/JSON reporting, and up to 50 monthly scans.
+- **Professional**: Multi-hop inter-procedural call chain tracing, DI container resolution, SARIF 2.1.0 export, GitHub PR intelligence summaries, and continuous provider registry sync.
+- **Business**: Provider change candidate review workflows, multi-repository monitoring, and policy enforcement.
+- **Enterprise**: Custom private provider registries, unlimited monthly scans, and organizational compliance auditing.
+
+Manage your subscription and quota directly from the CLI:
+```powershell
+argus plan                    # Compare plans and entitlements
+argus account status          # View active tier, validity, and entitlements
+argus account login <token>   # Activate a signed HMAC-SHA256 license token
+argus account logout          # Remove license token and revert to Community
+argus usage                   # View current monthly scan quota and reset date
+```
+
+See [Commercial Licensing & Entitlement Architecture](docs/commercial-licensing.md) for details.
+
+---
+
 ## Architecture
 
 ```text
@@ -175,7 +197,7 @@ dotnet test
 
 ## Running Automated Tests
 
-Run the full xUnit test suite (73 unit and end-to-end integration tests):
+Run the full xUnit test suite (112 unit, benchmark, licensing, and end-to-end integration tests):
 ```powershell
 dotnet test
 ```

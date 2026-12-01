@@ -1,5 +1,6 @@
 using System.Reflection;
 using ContractGuard.Core.Models;
+using ContractGuard.Engine.Licensing;
 using ContractGuard.Engine;
 using ContractGuard.Engine.Intelligence;
 
@@ -33,6 +34,27 @@ public static class Program
 
             case "scan":
                 return await RunScanAsync(args[1..]);
+
+            case "account":
+                if (args.Length > 1)
+                {
+                    var sub = args[1].ToLowerInvariant();
+                    return sub switch
+                    {
+                        "status" => await RunAccountStatusAsync(),
+                        "login" => args.Length > 2 ? await RunAccountLoginAsync(args[2]) : AccountLoginUsage(),
+                        "logout" => await RunAccountLogoutAsync(),
+                        _ => AccountUsage()
+                    };
+                }
+                return AccountUsage();
+
+            case "usage":
+                return await RunUsageAsync();
+
+            case "plan":
+                PrintPlanComparison();
+                return 0;
 
             case "registry":
                 if (args.Length > 1)
@@ -80,8 +102,16 @@ public static class Program
           scan <path>              Scan a solution, project, or directory for API dependency risks
           providers                List supported third-party API providers and SDK mappings
           registry <subcommand>    Manage upstream provider intelligence and source pipelines
+          account <subcommand>     Manage license status, activation, and account tier
+          usage                    Display current monthly scan quota and usage metrics
+          plan                     Compare Community, Professional, Business, and Enterprise plans
           version                  Show version information
           help                     Display this help screen
+
+        COMMERCIAL SUBCOMMANDS:
+          account status           Display active plan, license validity, and entitlements
+          account login <token>    Import and activate a signed license token
+          account logout           Remove installed license token (reverts to Community)
 
         REGISTRY SUBCOMMANDS:
           registry sources         List configured authoritative provider feeds and documentation
@@ -115,6 +145,9 @@ public static class Program
           argus registry status
           argus registry inspect STRIPE-2024-001
           argus registry validate ./registry
+          argus account status
+          argus usage
+          argus plan
 
         """);
     }
@@ -287,6 +320,16 @@ public static class Program
             if (emitAnnotations)
             {
                 EmitGitHubWorkflowAnnotations(filteredFindings);
+            }
+
+            try
+            {
+                using var usageMeter = new UsageMeter();
+                await usageMeter.RecordScanAsync();
+            }
+            catch
+            {
+                // Metering failure must not interrupt developer workflows
             }
 
             if (failOnRisk && filteredFindings.Any(f => f.Confidence == ConfidenceLevel.Level3StrongCompatibilityEvidence))
@@ -569,5 +612,184 @@ public static class Program
         Console.Error.WriteLine($"[FAILED] Candidate '{changeId}' was not found in candidate store or could not be verified.");
         Console.ResetColor();
         return 1;
+    }
+
+    private static int AccountUsage()
+    {
+        Console.ForegroundColor = ConsoleColor.Yellow;
+        Console.WriteLine("""
+        Usage: argus account <subcommand>
+
+        Subcommands:
+          status          Display active plan, license validity, and entitlements
+          login <token>   Import and activate a signed license token
+          logout          Remove installed license token (reverts to Community)
+        """);
+        Console.ResetColor();
+        return 2;
+    }
+
+    private static int AccountLoginUsage()
+    {
+        Console.ForegroundColor = ConsoleColor.Yellow;
+        Console.Error.WriteLine("Usage: argus account login <token>");
+        Console.ResetColor();
+        return 2;
+    }
+
+    private static async Task<int> RunAccountStatusAsync()
+    {
+        var licenseService = new LicenseService();
+        var result = await licenseService.ValidateInstalledLicenseAsync();
+        using var meter = new UsageMeter();
+        var maxScans = result.License?.MaxMonthlyScans ?? 50;
+        var usage = await meter.GetUsageAsync(result.Plan, maxScans);
+
+        Console.WriteLine("================================================================================");
+        Console.WriteLine("                        ARGUS ACCOUNT & LICENSE STATUS");
+        Console.WriteLine("================================================================================");
+        Console.WriteLine($"  Plan:           {result.Plan.ToString().ToUpperInvariant()}");
+        Console.WriteLine($"  Status:         {result.Status}");
+        Console.WriteLine($"  Message:        {result.Message}");
+
+        if (result.License != null)
+        {
+            Console.WriteLine($"  Customer:       {result.License.CustomerEmail}");
+            Console.WriteLine($"  Organization:   {result.License.OrganizationName}");
+            Console.WriteLine($"  License ID:     {result.License.LicenseId}");
+            Console.WriteLine($"  Valid Until:    {result.License.ExpiresAtUtc:yyyy-MM-dd}");
+            Console.WriteLine($"  Days Remaining: {result.DaysRemaining}");
+            Console.WriteLine();
+            Console.WriteLine("  Feature Entitlements:");
+            foreach (var feature in result.License.AllowedFeatures)
+            {
+                Console.ForegroundColor = ConsoleColor.Green;
+                Console.Write("    + ");
+                Console.ResetColor();
+                Console.WriteLine(feature);
+            }
+        }
+        else
+        {
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.WriteLine("  COMMUNITY PLAN (Free)");
+            Console.ResetColor();
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("  Usage This Month:");
+        Console.WriteLine($"    Scans Used:  {usage.ScansUsed}");
+        Console.WriteLine($"    Scan Limit:  {(usage.ScanLimit == int.MaxValue ? "Unlimited" : usage.ScanLimit.ToString())}");
+        Console.WriteLine($"    Remaining:   {(usage.ScanLimit == int.MaxValue ? "Unlimited" : usage.RemainingScans.ToString())}");
+        Console.WriteLine($"    Resets On:   {usage.ResetDateUtc:yyyy-MM-dd}");
+        Console.WriteLine("================================================================================");
+        Console.ForegroundColor = ConsoleColor.Cyan;
+        Console.WriteLine("  Upgrade your plan at: https://argus.dev/pricing");
+        Console.ResetColor();
+        return result.IsValid ? 0 : 1;
+    }
+
+    private static async Task<int> RunAccountLoginAsync(string rawToken)
+    {
+        Console.WriteLine("[ARGUS] Validating license token...");
+        var licenseService = new LicenseService();
+        try
+        {
+            await licenseService.InstallLicenseTokenAsync(rawToken);
+            var result = await licenseService.ValidateInstalledLicenseAsync();
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.WriteLine("[SUCCESS] License activated.");
+            Console.ResetColor();
+            Console.WriteLine($"  Plan:         {result.Plan}");
+            Console.WriteLine($"  Customer:     {result.License?.CustomerEmail}");
+            Console.WriteLine($"  Organization: {result.License?.OrganizationName}");
+            Console.WriteLine($"  Valid Until:  {result.License?.ExpiresAtUtc:yyyy-MM-dd}");
+            return 0;
+        }
+        catch (InvalidOperationException ex)
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.Error.WriteLine($"[FAILED] {ex.Message}");
+            Console.ResetColor();
+            return 1;
+        }
+    }
+
+    private static async Task<int> RunAccountLogoutAsync()
+    {
+        var licenseService = new LicenseService();
+        await licenseService.RemoveInstalledLicenseAsync();
+        Console.ForegroundColor = ConsoleColor.Yellow;
+        Console.WriteLine("[ARGUS] License token removed. Reverted to Community Plan.");
+        Console.ResetColor();
+        return 0;
+    }
+
+    private static async Task<int> RunUsageAsync()
+    {
+        var licenseService = new LicenseService();
+        var licenseResult = await licenseService.ValidateInstalledLicenseAsync();
+        var maxScans = licenseResult.License?.MaxMonthlyScans ?? 50;
+        using var meter = new UsageMeter();
+        var usage = await meter.GetUsageAsync(licenseResult.Plan, maxScans);
+
+        Console.WriteLine("================================================================================");
+        Console.WriteLine("                        ARGUS USAGE - MONTHLY QUOTA");
+        Console.WriteLine("================================================================================");
+        Console.WriteLine($"  Period:       {usage.PeriodYearMonth}");
+        Console.WriteLine($"  Plan:         {licenseResult.Plan.ToString().ToUpperInvariant()}");
+        Console.WriteLine($"  Scans Used:   {usage.ScansUsed}");
+        Console.WriteLine($"  Scan Limit:   {(usage.ScanLimit == int.MaxValue ? "Unlimited" : usage.ScanLimit.ToString())}");
+        Console.WriteLine($"  Remaining:    {(usage.ScanLimit == int.MaxValue ? "Unlimited" : usage.RemainingScans.ToString())}");
+        Console.WriteLine($"    Resets On:  {usage.ResetDateUtc:yyyy-MM-dd}");
+        if (usage.IsLimitExceeded)
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine("  [WARNING] Monthly scan quota has been reached.");
+            Console.ResetColor();
+        }
+        Console.WriteLine("================================================================================");
+        return 0;
+    }
+
+    private static void PrintPlanComparison()
+    {
+        Console.WriteLine("""
+        ================================================================================
+                            ARGUS PLAN COMPARISON
+        ================================================================================
+
+          COMMUNITY (Free)
+          + Basic dependency scan and terminal/JSON reports
+          - Multi-hop call chain tracing      (requires Professional)
+          - SARIF 2.1.0 export               (requires Professional)
+          - PR summaries                     (requires Professional)
+          - Continuous registry sync         (requires Professional)
+
+          PROFESSIONAL
+          + Everything in Community
+          + Multi-hop inter-procedural call chain tracing
+          + DI container resolution
+          + SARIF 2.1.0 export for GitHub Code Scanning
+          + GitHub PR intelligence summaries
+          + Continuous provider change feed sync
+
+          BUSINESS
+          + Everything in Professional
+          + Candidate review workflows
+          + Multi-repository monitoring
+          + Team alerting and policy enforcement
+
+          ENTERPRISE
+          + Everything in Business
+          + Custom private provider registry feeds
+          + Unlimited monthly scans
+          + Organizational compliance auditing
+
+        ================================================================================
+          Upgrade or start trial: https://argus.dev/pricing
+          Contact sales:          sales@argus.dev
+        ================================================================================
+        """);
     }
 }
