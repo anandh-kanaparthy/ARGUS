@@ -104,7 +104,7 @@ public static class SarifReportFormatter
                 Driver: new SarifDriver(
                     Name: report.Metadata.ScannerName,
                     Version: report.Metadata.ScannerVersion,
-                    InformationUri: "https://github.com/argus-dev/argus",
+                    InformationUri: "https://github.com/anandh-kanaparthy/ARGUS",
                     Rules: rules
                 )
             ),

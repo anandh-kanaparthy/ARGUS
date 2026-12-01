@@ -86,6 +86,19 @@ public class ChangeRegistry : IChangeRegistry
             {
                 errors.Add($"Change '{change.ChangeId}' has empty 'AffectedVersionRange'.");
             }
+            else
+            {
+                var normalizedRange = VersionRangeMatcher.NormalizeRange(change.AffectedVersionRange);
+                if (!VersionRange.TryParse(normalizedRange, out _))
+                {
+                    errors.Add($"Change '{change.ChangeId}' has invalid SemVer AffectedVersionRange: '{change.AffectedVersionRange}'.");
+                }
+            }
+
+            if (change.Status != ChangeVerificationStatus.Verified)
+            {
+                errors.Add($"Change '{change.ChangeId}' must have Status 'Verified' to be included in production registry (actual: '{change.Status}').");
+            }
         }
 
         return new RegistryValidationResult(
@@ -101,12 +114,30 @@ public class ChangeRegistry : IChangeRegistry
         {
             var errors = new List<string>();
             var loaded = LoadFromDirectory(customDirectory, errors);
-            _changes.AddRange(loaded);
+            _changes.AddRange(loaded.Where(c => c.Status == ChangeVerificationStatus.Verified));
             return;
         }
 
         // Built-in verified upstream changes
-        _changes.AddRange(GetBuiltInChanges());
+        var byId = new Dictionary<string, UpstreamChange>(StringComparer.OrdinalIgnoreCase);
+        foreach (var builtIn in GetBuiltInChanges())
+        {
+            byId[builtIn.ChangeId] = builtIn;
+        }
+
+        // Also merge verified records from local registry/changes if present
+        var localChangesDir = Path.Combine(Directory.GetCurrentDirectory(), "registry", "changes");
+        if (Directory.Exists(localChangesDir))
+        {
+            var errors = new List<string>();
+            var localChanges = LoadFromDirectory(localChangesDir, errors);
+            foreach (var local in localChanges.Where(c => c.Status == ChangeVerificationStatus.Verified))
+            {
+                byId[local.ChangeId] = local;
+            }
+        }
+
+        _changes.AddRange(byId.Values);
     }
 
     private static List<UpstreamChange> LoadFromDirectory(string directory, List<string> errors)

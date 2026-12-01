@@ -44,4 +44,45 @@ public class ChangeRegistryTests
         Assert.Empty(validation.Errors);
         Assert.True(validation.LoadedCount >= 5);
     }
+
+    [Fact]
+    public void ValidateRegistry_UnverifiedOrInvalidRange_FailsValidationAndIsNotLoaded()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "Argus_RegTest_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var json = """
+            [
+              {
+                "changeId": "STRIPE-UNVERIFIED-999",
+                "provider": "stripe",
+                "productOrApi": "Test",
+                "category": "Deprecation",
+                "affectedSymbol": "PaymentIntentService.CreateAsync",
+                "affectedVersionRange": "invalid-range-???",
+                "severity": "Low",
+                "summary": "Unverified candidate",
+                "oldBehavior": "Old",
+                "newBehavior": "New",
+                "recommendedAction": "Wait",
+                "sourceUrl": "https://docs.stripe.com/upgrades",
+                "status": "Candidate"
+              }
+            ]
+            """;
+            File.WriteAllText(Path.Combine(tempDir, "candidate.json"), json);
+
+            var registry = new ChangeRegistry(tempDir);
+            Assert.Empty(registry.GetAllChanges());
+
+            var validation = registry.ValidateRegistry(tempDir);
+            Assert.False(validation.IsValid);
+            Assert.Contains(validation.Errors, e => e.Contains("Verified", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
 }

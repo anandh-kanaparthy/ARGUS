@@ -18,7 +18,6 @@ public class NuGetDependencyScanner : IDependencyScanner
         ["OpenAI"] = "openai",
         ["Azure.AI.OpenAI"] = "openai",
         ["Twilio"] = "twilio",
-        ["SendGrid"] = "sendgrid",
         ["AWSSDK.Core"] = "aws",
         ["AWSSDK.S3"] = "aws",
         ["Azure.Storage.Blobs"] = "azure",

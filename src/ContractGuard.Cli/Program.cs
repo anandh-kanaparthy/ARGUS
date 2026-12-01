@@ -495,7 +495,6 @@ public static class Program
     private static int RunRegistryStatus(string[] args)
     {
         var engine = new ContractGuardEngine();
-        var changes = engine.InspectChange("DUMMY_ALL"); // use GetAllChanges via engine
         var tracking = engine.GetSourceTrackingState();
         var candidates = engine.CandidateManager.GetCandidates();
 
@@ -684,7 +683,7 @@ public static class Program
         Console.WriteLine($"    Resets On:   {usage.ResetDateUtc:yyyy-MM-dd}");
         Console.WriteLine("================================================================================");
         Console.ForegroundColor = ConsoleColor.Cyan;
-        Console.WriteLine("  Upgrade your plan at: https://argus.dev/pricing");
+        Console.WriteLine("  Licensing documentation: https://github.com/anandh-kanaparthy/ARGUS/blob/master/docs/commercial-licensing.md");
         Console.ResetColor();
         return result.IsValid ? 0 : 1;
     }
@@ -787,8 +786,8 @@ public static class Program
           + Organizational compliance auditing
 
         ================================================================================
-          Upgrade or start trial: https://argus.dev/pricing
-          Contact sales:          sales@argus.dev
+          Licensing architecture: docs/commercial-licensing.md
+          Repository:             https://github.com/anandh-kanaparthy/ARGUS
         ================================================================================
         """);
     }

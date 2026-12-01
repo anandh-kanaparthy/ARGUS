@@ -165,7 +165,7 @@ public class LicenseService : ILicenseService
                 Status: LicenseStatus.Expired,
                 Plan: PlanTier.Community,
                 License: token,
-                Message: $"License expired on {token.ExpiresAtUtc:yyyy-MM-dd}. Please renew at https://argus.dev/pricing to restore {token.Plan} capabilities.",
+                Message: $"License expired on {token.ExpiresAtUtc:yyyy-MM-dd}. Please renew your license token to restore {token.Plan} capabilities.",
                 DaysRemaining: 0);
         }
 

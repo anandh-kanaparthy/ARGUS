@@ -90,4 +90,25 @@ public class ImpactCorrelationEngineTests
         Assert.Equal(ConfidenceLevel.Level0DependencyDetected, finding.Confidence);
         Assert.Null(finding.Location);
     }
+
+    [Fact]
+    public void CorrelateImpacts_BareObjectCreationWithoutAffectedMethod_DoesNotEmitLevel3FalsePositive()
+    {
+        var dependencies = new List<DependencyInfo>
+        {
+            new("Stripe.net", "43.0.0", "43.0.0", DependencyKind.Direct, ResolutionStatus.Resolved, "net8.0", "stripe", "/path/proj.csproj")
+        };
+
+        // Only instantiates PaymentIntentService without calling CreateAsync or setting PaymentMethodTypes
+        var usages = new List<SdkUsageEvidence>
+        {
+            new("stripe", "Stripe.net", "PaymentIntentService", null, "PaymentIntentService", null,
+                EvidenceKind.ObjectCreation, new SourceLocation("PaymentService.cs", 11, 20, 11, 46), "new PaymentIntentService()", "Instantiated client")
+        };
+
+        var findings = _engine.CorrelateImpacts(dependencies, usages, new[] { StripeBreakingChange });
+
+        var finding = Assert.Single(findings);
+        Assert.Equal(ConfidenceLevel.Level1ProviderUsageDetected, finding.Confidence);
+    }
 }

@@ -14,8 +14,8 @@
     <Company>ARGUS</Company>
     <Version>1.0.0</Version>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/argus-dev/argus</RepositoryUrl>
-    <PackageProjectUrl>https://github.com/argus-dev/argus</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/anandh-kanaparthy/ARGUS</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/anandh-kanaparthy/ARGUS</PackageProjectUrl>
     <PackageTags>api;dependencies;breaking-changes;roslyn;compatibility;intelligence;argus</PackageTags>
   </PropertyGroup>
 </Project>

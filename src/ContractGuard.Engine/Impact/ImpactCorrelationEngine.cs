@@ -194,9 +194,16 @@ public class ImpactCorrelationEngine : IImpactCorrelationEngine
             return true;
         }
 
-        // Substring / suffix matching e.g. "PaymentIntentService.CreateAsync" matches "PaymentIntentService.Create"
+        // Prevent bare type instantiation (e.g. "PaymentIntentService") from matching
+        // a specific member change (e.g. "PaymentIntentService.CreateAsync") as Level 3 evidence.
+        if (changeSymbol.Contains('.') && !usageSymbol.Contains('.'))
+        {
+            return false;
+        }
+
+        // Member prefix matching e.g. "ChargeService.CreateAsync" matches "ChargeService.Create"
         if (usageSymbol.StartsWith(changeSymbol, StringComparison.OrdinalIgnoreCase) ||
-            changeSymbol.StartsWith(usageSymbol, StringComparison.OrdinalIgnoreCase))
+            (usageSymbol.Contains('.') && changeSymbol.StartsWith(usageSymbol, StringComparison.OrdinalIgnoreCase)))
         {
             return true;
         }

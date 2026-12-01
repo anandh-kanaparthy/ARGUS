@@ -34,10 +34,10 @@ public class EntitlementGate : IEntitlementGate
 
     private static readonly Dictionary<PlanTier, string> PlanUpgradeUrls = new()
     {
-        [PlanTier.Community] = "https://argus.dev/pricing#professional",
-        [PlanTier.Professional] = "https://argus.dev/pricing#business",
-        [PlanTier.Business] = "https://argus.dev/pricing#enterprise",
-        [PlanTier.Enterprise] = "https://argus.dev/contact"
+        [PlanTier.Community] = "https://github.com/anandh-kanaparthy/ARGUS/blob/master/docs/commercial-licensing.md#professional",
+        [PlanTier.Professional] = "https://github.com/anandh-kanaparthy/ARGUS/blob/master/docs/commercial-licensing.md#business",
+        [PlanTier.Business] = "https://github.com/anandh-kanaparthy/ARGUS/blob/master/docs/commercial-licensing.md#enterprise",
+        [PlanTier.Enterprise] = "https://github.com/anandh-kanaparthy/ARGUS/blob/master/docs/commercial-licensing.md"
     };
 
     private readonly LicenseValidationResult _licenseResult;
